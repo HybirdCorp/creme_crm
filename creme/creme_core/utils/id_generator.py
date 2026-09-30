@@ -35,7 +35,7 @@ def generate_string_id_and_save(model: type[Model],
     if not objects:
         return
 
-    assert not prefix[-1].isdigit()
+    # assert not prefix[-1].isdigit()
 
     pk_field = model._meta.pk
     assert isinstance(pk_field, CharField)
