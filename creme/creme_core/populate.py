@@ -45,6 +45,7 @@ from .models import (
     BrickMypageLocation,
     ButtonMenuItem,
     CaseSensitivity,
+    CremePropertyType,
     Currency,
     CustomEntityType,
     Job,
@@ -53,6 +54,7 @@ from .models import (
     NotificationChannel,
     RelationType,
     Sandbox,
+    SearchConfigItem,
     SetCredentials,
     SettingValue,
     UserRole,
@@ -139,6 +141,11 @@ class Populator(BasePopulator):
             type=notification.RemindersChannelType,
             required=True,
             default_outputs=[OUTPUT_EMAIL],
+        ),
+    ]
+    SEARCH = [
+        SearchConfigItem.objects.builder(
+            model=CremePropertyType, fields=['text', 'description'],
         ),
     ]
     CURRENCIES = [

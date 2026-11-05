@@ -30,12 +30,12 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from ..core.exceptions import ConflictError
-from ..core.search import Searcher
+from ..core.search import Searcher, search_registry
 from ..gui.bricks import QuerysetBrick
 from ..http import CremeJsonResponse
 from ..models import CremeEntity, EntityCredentials, FieldsConfig
 from ..models.utils import model_verbose_name
-from ..registry import creme_registry
+# from ..registry import creme_registry
 from ..utils import get_from_GET_or_404
 from ..utils.unicode_collation import collator
 from .bricks import BricksReloading
@@ -118,13 +118,15 @@ class FoundEntitiesBrick(QuerysetBrick):
 
 class SearcherMixin:
     searcher_class = Searcher
-    searchable_models_registry = creme_registry
+    # searchable_models_registry = creme_registry
+    search_registry = search_registry
 
     def get_raw_models(self):
-        role = self.request.user.role
-        models = [*creme_registry.iter_entity_models(
-            app_labels=role.extended_allowed_apps if role else None
-        )]
+        # role = self.request.user.role
+        # models = [*creme_registry.iter_entity_models(
+        #     app_labels=role.extended_allowed_apps if role else None
+        # )]
+        models = [*self.search_registry.models(user=self.request.user)]
         sort_key = collator.sort_key
         models.sort(key=lambda m: sort_key(model_verbose_name(m)))
 
@@ -134,6 +136,7 @@ class SearcherMixin:
         searcher = getattr(self, 'searcher', None)
 
         if searcher is None:
+            # TODO: move to registry?
             self.searcher = searcher = self.searcher_class(
                 models=self.get_raw_models(), user=self.request.user,
             )
@@ -141,6 +144,7 @@ class SearcherMixin:
         return searcher
 
 
+# TODO: EntityCTypeRelatedMixin => CTypeRelatedMixin + check ctype
 class Search(SearcherMixin, base.EntityCTypeRelatedMixin, base.BricksView):
     template_name = 'creme_core/search_results.html'
     ct_id_0_accepted = True

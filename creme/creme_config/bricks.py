@@ -39,6 +39,7 @@ from creme.creme_core.core import setting_key
 from creme.creme_core.core.entity_filter import EF_REGULAR
 from creme.creme_core.core.field_tags import FieldTag
 from creme.creme_core.core.notification import notification_registry
+from creme.creme_core.core.search import search_registry
 from creme.creme_core.gui.bricks import (  # SimpleBrick
     Brick,
     BrickManager,
@@ -1336,7 +1337,12 @@ class SearchConfigBrick(PaginatedBrick):
                 this.ctype = ctype
                 this.sc_items = ()
 
-        ctypes = [_ContentTypeWrapper(ctype) for ctype in entity_ctypes()]
+        # ctypes = [_ContentTypeWrapper(ctype) for ctype in entity_ctypes()]
+        get_ct = ContentType.objects.get_for_model
+        ctypes = [
+            _ContentTypeWrapper(ctype=get_ct(model))
+            for model in search_registry.models(user=context['user'])
+        ]
         sort_key = collator.sort_key
         ctypes.sort(key=lambda ctw: sort_key(str(ctw.ctype)))
 

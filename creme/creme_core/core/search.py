@@ -17,12 +17,14 @@
 ################################################################################
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from typing import Self
 
 from django.db.models import Model, Q, QuerySet
 
 from ..core import entity_cell
-from ..models import CustomField, FieldsConfig, SearchConfigItem
+from ..models import CremeEntity, CustomField, FieldsConfig, SearchConfigItem
+from ..registry import creme_registry
 from ..utils.string import smart_split
 
 logger = logging.getLogger(__name__)
@@ -65,6 +67,7 @@ def _q_for_customfield(cell, word):
             )
 
 
+# TODO: unit test
 class Searcher:
     """Build QuerySets to search strings contained in instances of some given models.
 
@@ -147,7 +150,49 @@ class Searcher:
 
         strings = smart_split(searched)
 
-        # TODO: distinct() only if there is a JOIN...
+        # TODO: distinct() only if there is a JOIN (or avoid JOIN with subqueries for M2M)
         return model.objects.filter(
             self._build_query(strings, cells)
         ).distinct() if cells else None
+
+
+# TODO: typing
+class SearchRegistry:
+    """"TODO"""
+    def __init__(self):
+        self._models = set()
+        self._unregistered_entity_models = set()
+
+    def models(self, user) -> Iterator[type[Model]]:
+        excluded = self._unregistered_entity_models
+        role = user.role
+
+        for model in creme_registry.iter_entity_models(
+            app_labels=role.extended_allowed_apps if role else None
+        ):
+            if model not in excluded:
+                yield model
+
+        yield from self._models
+
+    def register(self, *models: type[Model]) -> Self:
+        # TODO: error
+        for model in models:
+            if issubclass(model, CremeEntity):
+                self._unregistered_entity_models.discard(model)
+            else:
+                self._models.add(model)
+
+        return self
+
+    def unregister(self, model: type[Model]) -> Self:
+        # TODO: error
+        if issubclass(model, CremeEntity):
+            self._unregistered_entity_models.add(model)
+        else:
+            self._models.discard(model)
+
+        return self
+
+
+search_registry = SearchRegistry()

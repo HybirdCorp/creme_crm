@@ -8,6 +8,7 @@ from creme.creme_core.core.entity_cell import (
     EntityCellRegularField,
 )
 from creme.creme_core.models import (
+    CremePropertyType,
     CustomField,
     FakeContact,
     FakeOrganisation,
@@ -127,14 +128,14 @@ class SearchConfigItemManagerTestCase(CremeTestCase):
         self.assertListEqual([], [*SearchConfigItem.objects.iter_for_models([], user)])
 
     def test_iter_for_models__1_model__no_config(self):
-        "One model, no config in BD."
+        """One model, no config in BD."""
         user = self.get_root_user()
         self.assertFalse(
             [*SearchConfigItem.objects.iter_for_models([FakeContact], user)],
         )
 
     def test_iter_for_models__1_model__1_config(self):
-        "One model, 1 config in DB."
+        """One model, 1 config in DB."""
         user = self.get_root_user()
 
         created_item = SearchConfigItem.objects.builder(
@@ -147,7 +148,7 @@ class SearchConfigItemManagerTestCase(CremeTestCase):
         self.assertEqual(created_item, retrieved_item)
 
     def test_iter_for_models__1_model__2_configs(self):
-        "One model, 2 configs in DB."
+        """One model, 2 configs in DB."""
         create_role = self.create_role
         role1 = create_role(name='Basic')
         role2 = create_role(name='CEO')
@@ -168,7 +169,7 @@ class SearchConfigItemManagerTestCase(CremeTestCase):
         self.assertEqual(created_item, retrieved_item)
 
     def test_iter_for_models__1_model__2_configs_other(self):
-        "One model, 2 configs in DB (other order)."
+        """One model, 2 configs in DB (other order)."""
         role = self.create_role(name='Test')
         user = self.create_user(role=role)
 
@@ -183,7 +184,7 @@ class SearchConfigItemManagerTestCase(CremeTestCase):
         )
 
     def test_iter_for_models__superuser(self):
-        "One model, 2 configs in DB (super-user)."
+        """One model, 2 configs in DB (super-user)."""
         user = self.get_root_user()
 
         create_role = self.create_role
@@ -202,7 +203,7 @@ class SearchConfigItemManagerTestCase(CremeTestCase):
         )
 
     def test_iter_for_models__superuser__other(self):
-        "One model, 2 configs in DB (super-user) (other order)."
+        """One model, 2 configs in DB (super-user) (other order)."""
         user = self.get_root_user()
 
         sci_builder = partial(SearchConfigItem.objects.builder, model=FakeContact)
@@ -488,7 +489,7 @@ class SearchConfigItemTestCase(CremeTestCase):
         self.assertFalse(sc_item.all_fields)
 
     def test_cells_property__invalid_fields(self):
-        "Invalid fields generate None as cells."
+        """Invalid fields generate None as cells."""
         sc_item = SearchConfigItem.objects.builder(
             model=FakeOrganisation, fields=['name', 'phone'],
         ).get_or_create()[0]
@@ -498,7 +499,7 @@ class SearchConfigItemTestCase(CremeTestCase):
         self.assertListEqual([], self.refresh(sc_item).json_cells)
 
     def test_cells_property__disabled(self):
-        "Fields + disabled."
+        """Fields + disabled."""
         sc_item = SearchConfigItem.objects.builder(
             model=FakeOrganisation, fields=['name', 'phone'], disabled=True,
         )
@@ -541,7 +542,7 @@ class SearchConfigItemTestCase(CremeTestCase):
         )
 
     def test_refined_cells(self):
-        "FieldsConfig."
+        """FieldsConfig."""
         FieldsConfig.objects.create(
             content_type=FakeContact,
             descriptions=[('first_name', {FieldsConfig.HIDDEN: True})],
@@ -554,3 +555,11 @@ class SearchConfigItemTestCase(CremeTestCase):
             [EntityCellRegularField.build(FakeContact, 'last_name')],
             [*self.refresh(sc_item).refined_cells],
         )
+
+    def test_populate(self):
+        sci = self.get_object_or_fail(
+            SearchConfigItem,
+            content_type=ContentType.objects.get_for_model(CremePropertyType),
+        )
+        self.assertFalse(sci.disabled)
+        self.assertEqual(2, len([*sci.cells]))

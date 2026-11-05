@@ -10,6 +10,7 @@ from creme.creme_core.core.entity_cell import (
     EntityCellCustomField,
     EntityCellFunctionField,
 )
+from creme.creme_core.core.search import search_registry
 from creme.creme_core.gui.bricks import QuerysetBrick
 from creme.creme_core.models import (
     CustomField,
@@ -19,6 +20,7 @@ from creme.creme_core.models import (
     FakeContact,
     FakeOrganisation,
     FakeSector,
+    FakeTodo,
     FieldsConfig,
     SearchConfigItem,
 )
@@ -295,6 +297,23 @@ class SearchTestCase(BrickTestCaseMixin, SearchViewTestCaseMixin, CremeTestCase)
             [FakeOrganisation._meta.verbose_name],
             context['verbose_names'],
         )
+
+    def test_not_registered(self):
+        user = self.login_as_root_and_get()
+        self.assertNotIn(FakeTodo, search_registry.models(user))
+
+        SearchConfigItem.objects.builder(
+            model=FakeTodo, fields=['title'],  # disabled=False,
+        ).get_or_create()
+
+        orga = FakeOrganisation.objects.create(user=user, name='Acme')
+        FakeTodo.objects.create(
+            title='New gadget', creme_entity=orga,
+        )
+
+        response = self._search('Linux')
+        tree = self.get_html_tree(response.content)
+        self.assertNoSearchBrick(tree, brick_id_prefix='found-creme_core-fakedocument-')
 
     def test_for_role(self):
         """Use Role's config if it exists."""
