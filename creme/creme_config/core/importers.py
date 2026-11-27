@@ -1926,7 +1926,12 @@ class WorkflowsImporter(Importer):
         now_value = now()
         reason = pgettext('creme_config-workflow', 'Just imported')
         for data in self._data:
-            Workflow.objects.create(
+            # Workflow.objects.create(
+            #     disabled=now_value, disabling_reason=reason,
+            #     **data
+            # )
+            wf = Workflow.objects.create(
                 disabled=now_value, disabling_reason=reason,
                 **data
             )
+            print('==>>>', wf.trigger.description)

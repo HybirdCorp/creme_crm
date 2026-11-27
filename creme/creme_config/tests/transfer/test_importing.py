@@ -85,8 +85,8 @@ from creme.creme_core.tests.fake_menu import (
 )
 from creme.creme_core.workflows import (
     CreatedEntitySource,
-    EntityCreationTrigger,
     PropertyAddingAction,
+    PropertyAddingTrigger,
 )
 
 from .base import TransferBaseTestCase, TransferInstanceBrick
@@ -2830,6 +2830,50 @@ class ImportingTestCase(TransferBaseTestCase):
             ).format(subfilter=ef_id1, id=ef_id2),
         )
 
+    # def test_entityfilters__with_soft_errors(self):
+    #     """EntityFilters with "soft" errors are disabled."""
+    #     self.login_as_super(is_staff=True)
+    #     efilter_id = 'creme_core.fakecontact'
+    #
+    #     efilters_data = [
+    #         {
+    #             'id':         'creme_config-test_import_entityfilters_errors1',
+    #             'name':       'Spikes',
+    #             'ctype':      efilter_id,
+    #             'conditions': [
+    #                 {
+    #                     'type':  RegularFieldConditionHandler.type_id,
+    #                     'name':  'first_name',
+    #                     'value': {'operator': operators.EQUALS, 'values': ['Spike']},
+    #                 }, {
+    #                     'type': RegularFieldConditionHandler.type_id,
+    #                     'name':  'last_name',
+    #                     'value': {'operator': operators.STARTSWITH, 'values': ['Spi']},
+    #                 }, {
+    #                     'type': RegularFieldConditionHandler.type_id,
+    #                     'name':  'sector',
+    #                     'value': {'operator': operators.EQUALS, 'values': [str(uuid4())]},
+    #                 },
+    #             ],
+    #         },
+    #     ]
+    #
+    #     data = {
+    #         'version': self.VERSION,
+    #         'entity_filters': efilters_data,
+    #     }
+    #
+    #     json_file = StringIO(json_dump(data))
+    #     json_file.name = 'config-27-11-2026.csv'
+    #
+    #     response = self.client.post(self.URL, data={'config': json_file})
+    #     self.assertNoFormError(response)
+    #
+    #     efilter_data = efilters_data[0]
+    #     ef = self.get_object_or_fail(EntityFilter, id=efilter_data['id'])
+    #     self.assertEqual(efilter_data['name'], ef.name)
+    #     self.assertEqual(2, ef.conditions.count())
+
     def test_customforms(self):
         self.login_as_super(is_staff=True)
 
@@ -3813,7 +3857,10 @@ class ImportingTestCase(TransferBaseTestCase):
         uid = uuid4()
         title = 'My workflow #1'
 
-        ptype = CremePropertyType.objects.create(text='Is cool')
+        create_ptype = CremePropertyType.objects.create
+        ptype1 = create_ptype(text='Is cool')
+        ptype2 = create_ptype(text='Is super cool')
+
         email = '@acme.org'
 
         workflows_data = [
@@ -3824,8 +3871,9 @@ class ImportingTestCase(TransferBaseTestCase):
                 'extra_data': {'foo': 'bar'},
 
                 'trigger': {
-                    'model': 'creme_core.fakecontact',
-                    'type': 'creme_core-entity_creation',
+                    'type': 'creme_core-property_adding',
+                    'ptype': str(ptype1.uuid),
+                    'entity_model': 'creme_core.fakecontact',
                 },
                 'conditions': [{
                     'conditions': [{
@@ -3840,7 +3888,7 @@ class ImportingTestCase(TransferBaseTestCase):
                 'actions': [{
                     'type': 'creme_core-property_adding',
                     'entity': {'model': 'creme_core.fakecontact', 'type': 'created_entity'},
-                    'ptype': str(ptype.uuid),
+                    'ptype': str(ptype2.uuid),
                 }],
             }
         ]
@@ -3867,7 +3915,9 @@ class ImportingTestCase(TransferBaseTestCase):
 
         with self.assertNoException():
             trigger = wf.trigger
-        self.assertEqual(EntityCreationTrigger(model=model), trigger)
+        self.assertEqual(
+            PropertyAddingTrigger(entity_model=model, ptype=ptype1), trigger,
+        )
 
         with self.assertNoException():
             conditions = wf.conditions
@@ -3892,5 +3942,60 @@ class ImportingTestCase(TransferBaseTestCase):
             actions1 = wf.actions
         self.assertEqual(1, len(actions1))
         self.assertEqual(
-            PropertyAddingAction(entity_source=source, ptype=ptype), actions1[0]
+            PropertyAddingAction(entity_source=source, ptype=ptype2), actions1[0]
+        )
+
+    def test_workflows__invalid_trigger(self):
+        self.login_as_super(is_staff=True)
+
+        workflows_data = [
+            {
+                'uuid': str(uuid4()),
+                'title': 'My workflow #1',
+                'content_type': 'creme_core.fakecontact',
+                'extra_data': {'foo': 'bar'},
+
+                'trigger': {
+                    'type': 'creme_core-property_adding',
+                    'ptype': str(uuid4()),
+                    'entity_model': 'creme_core.fakecontact',
+                },
+                'conditions': [
+                    # {
+                    #     'conditions': [{
+                    #         'type': 'regular_field',
+                    #         'name': 'email',
+                    #         'value': {'operator': 'contains', 'values': [email]},
+                    #     }],
+                    #     'entity': {
+                    #         'model': 'creme_core.fakecontact', 'type': 'created_entity',
+                    #     },
+                    # }
+                ],
+                'actions': [
+                    # {
+                    #     'type': 'creme_core-property_adding',
+                    #     'entity': {'model': 'creme_core.fakecontact', 'type': 'created_entity'},
+                    #     'ptype': str(ptype.uuid),
+                    # }
+                ],
+            }
+        ]
+        data = {
+            'version': self.VERSION,
+            'workflows': workflows_data,
+        }
+
+        json_file = StringIO(json_dump(data))
+        json_file.name = 'config-30-11-2026.csv'
+
+        response = self.client.post(self.URL, data={'config': json_file})
+        self.assertFormError(
+            self.get_form_or_fail(response),
+            field='config',
+            # errors=_(
+            #     'The condition on related sub-filter="{subfilter}" is invalid '
+            #     'in the filter id="{id}" (unknown relation-type ID).'
+            # ).format(subfilter=ef_id1, id=ef_id2),
+            errors='TODO',
         )
