@@ -25,6 +25,7 @@ from django.forms import FileField, ValidationError
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
+from creme.creme_core.core.exceptions import ConflictError
 from creme.creme_core.forms import CremeForm, FieldBlockManager
 
 from ..core.importers import IMPORTERS
@@ -104,6 +105,6 @@ class ImportForm(CremeForm):
         try:
             for importer in self._importers:
                 importer.save()
-        except Exception:
+        except Exception as e:
             logger.exception('error when saving imported data.')
-            raise
+            raise ConflictError(str(e)) from e

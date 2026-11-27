@@ -87,6 +87,7 @@ from creme.creme_core.workflows import (
     CreatedEntitySource,
     EntityCreationTrigger,
     PropertyAddingAction,
+    PropertyAddingTrigger,
 )
 
 from .base import TransferBaseTestCase, TransferInstanceBrick
@@ -2833,6 +2834,50 @@ class ImportingTestCase(TransferBaseTestCase):
             ).format(subfilter=ef_id1, id=ef_id2),
         )
 
+    # def test_entityfilters__with_soft_errors(self):
+    #     """EntityFilters with "soft" errors are disabled."""
+    #     self.login_as_super(is_staff=True)
+    #     efilter_id = 'creme_core.fakecontact'
+    #
+    #     efilters_data = [
+    #         {
+    #             'id':         'creme_config-test_import_entityfilters_errors1',
+    #             'name':       'Spikes',
+    #             'ctype':      efilter_id,
+    #             'conditions': [
+    #                 {
+    #                     'type':  RegularFieldConditionHandler.type_id,
+    #                     'name':  'first_name',
+    #                     'value': {'operator': operators.EQUALS, 'values': ['Spike']},
+    #                 }, {
+    #                     'type': RegularFieldConditionHandler.type_id,
+    #                     'name':  'last_name',
+    #                     'value': {'operator': operators.STARTSWITH, 'values': ['Spi']},
+    #                 }, {
+    #                     'type': RegularFieldConditionHandler.type_id,
+    #                     'name':  'sector',
+    #                     'value': {'operator': operators.EQUALS, 'values': [str(uuid4())]},
+    #                 },
+    #             ],
+    #         },
+    #     ]
+    #
+    #     data = {
+    #         'version': self.VERSION,
+    #         'entity_filters': efilters_data,
+    #     }
+    #
+    #     json_file = StringIO(json_dump(data))
+    #     json_file.name = 'config-27-11-2026.csv'
+    #
+    #     response = self.client.post(self.URL, data={'config': json_file})
+    #     self.assertNoFormError(response)
+    #
+    #     efilter_data = efilters_data[0]
+    #     ef = self.get_object_or_fail(EntityFilter, id=efilter_data['id'])
+    #     self.assertEqual(efilter_data['name'], ef.name)
+    #     self.assertEqual(2, ef.conditions.count())
+
     def test_customforms(self):
         self.login_as_super(is_staff=True)
 
@@ -3816,7 +3861,10 @@ class ImportingTestCase(TransferBaseTestCase):
         uid = uuid4()
         title = 'My workflow #1'
 
-        ptype = CremePropertyType.objects.create(text='Is cool')
+        create_ptype = CremePropertyType.objects.create
+        ptype1 = create_ptype(text='Is cool')
+        ptype2 = create_ptype(text='Is super cool')
+
         email = '@acme.org'
 
         workflows_data = [
@@ -3827,8 +3875,9 @@ class ImportingTestCase(TransferBaseTestCase):
                 'extra_data': {'foo': 'bar'},
 
                 'trigger': {
-                    'model': 'creme_core.fakecontact',
-                    'type': 'creme_core-entity_creation',
+                    'type': PropertyAddingTrigger.type_id,
+                    'ptype': str(ptype1.uuid),
+                    'entity_model': 'creme_core.fakecontact',
                 },
                 'conditions': [{
                     'conditions': [{
@@ -3841,11 +3890,11 @@ class ImportingTestCase(TransferBaseTestCase):
                     },
                 }],
                 'actions': [{
-                    'type': 'creme_core-property_adding',
+                    'type': PropertyAddingAction.type_id,
                     'entity': {'model': 'creme_core.fakecontact', 'type': 'created_entity'},
-                    'ptype': str(ptype.uuid),
+                    'ptype': str(ptype2.uuid),
                 }],
-            }
+            },
         ]
         data = {
             'version': self.VERSION,
@@ -3870,7 +3919,9 @@ class ImportingTestCase(TransferBaseTestCase):
 
         with self.assertNoException():
             trigger = wf.trigger
-        self.assertEqual(EntityCreationTrigger(model=model), trigger)
+        self.assertEqual(
+            PropertyAddingTrigger(entity_model=model, ptype=ptype1), trigger,
+        )
 
         with self.assertNoException():
             conditions = wf.conditions
@@ -3895,5 +3946,267 @@ class ImportingTestCase(TransferBaseTestCase):
             actions1 = wf.actions
         self.assertEqual(1, len(actions1))
         self.assertEqual(
-            PropertyAddingAction(entity_source=source, ptype=ptype), actions1[0]
+            PropertyAddingAction(entity_source=source, ptype=ptype2), actions1[0]
+        )
+
+    def test_workflows__invalid_trigger__type(self):
+        self.login_as_super(is_staff=True)
+
+        ptype = CremePropertyType.objects.create(text='Is cool')
+        type_id = 'creme_core-invalid'
+
+        data = {
+            'version': self.VERSION,
+            'workflows': [
+                {
+                    'uuid': str(uuid4()),
+                    'title': 'My workflow #1',
+                    'content_type': 'creme_core.fakecontact',
+                    'extra_data': {'foo': 'bar'},
+
+                    'trigger': {
+                        'type': type_id,
+                        # 'type': 'creme_core-property_adding',
+                        'ptype': str(ptype.uuid),
+                        'entity_model': 'creme_core.fakecontact',
+                    },
+                    'conditions': [],
+                    'actions': [],
+                },
+            ],
+        }
+
+        json_file = StringIO(json_dump(data))
+        json_file.name = 'config-16-12-2026.csv'
+
+        response = self.client.post(self.URL, data={'config': json_file})
+        self.assertFormError(
+            self.get_form_or_fail(response),
+            field='config',
+            errors=_('Invalid workflow trigger type: {}').format(type_id),
+        )
+
+    def test_workflows__invalid_trigger__data__fatal(self):
+        self.login_as_super(is_staff=True)
+
+        ptype = CremePropertyType.objects.create(text='Is cool')
+        ct_str = 'creme_core.invalid'
+
+        data = {
+            'version': self.VERSION,
+            'workflows': [
+                {
+                    'uuid': str(uuid4()),
+                    'title': 'My workflow #1',
+                    'content_type': 'creme_core.fakecontact',
+                    'extra_data': {'foo': 'bar'},
+
+                    'trigger': {
+                        'type': 'creme_core-property_adding',
+                        'ptype': str(ptype.uuid),
+                        # 'entity_model': 'creme_core.fakecontact',
+                        'entity_model': ct_str,
+                    },
+                    'conditions': [],
+                    'actions': [],
+                },
+            ],
+        }
+
+        json_file = StringIO(json_dump(data))
+        json_file.name = 'config-17-12-2026.csv'
+
+        response = self.client.post(self.URL, data={'config': json_file})
+        # TODO
+        # self.assertFormError(
+        #     self.get_form_or_fail(response),
+        #     field='config',
+        #     errors=_('...'),
+        # )
+        self.assertContains(
+            response,
+            text=_('The model «{key}» is invalid').format(key=ct_str),
+            status_code=409,
+        )
+
+    def test_workflows__invalid_trigger__data__softref(self):
+        self.login_as_super(is_staff=True)
+
+        ptype_uuid = str(uuid4())
+        data = {
+            'version': self.VERSION,
+            'workflows': [
+                {
+                    'uuid': str(uuid4()),
+                    'title': 'My workflow #1',
+                    'content_type': 'creme_core.fakecontact',
+                    'extra_data': {},
+
+                    'trigger': {
+                        'type': PropertyAddingTrigger.type_id,
+                        'ptype': ptype_uuid,
+                        'entity_model': 'creme_core.fakecontact',
+                    },
+                    'conditions': [],
+                    'actions': [],
+                },
+            ],
+        }
+
+        json_file = StringIO(json_dump(data))
+        json_file.name = 'config-17-12-2026.csv'
+
+        response = self.client.post(self.URL, data={'config': json_file})
+        # TODO
+        # self.assertFormError(
+        #     self.get_form_or_fail(response),
+        #     field='config',
+        #     errors=_('....'),
+        # )
+        self.assertContains(
+            response,
+            text=_('The property type does not exist anymore (uuid="{}")').format(ptype_uuid),
+            status_code=409,
+            html=True,
+        )
+
+    def test_workflows__invalid_action__type(self):
+        self.login_as_super(is_staff=True)
+
+        ptype = CremePropertyType.objects.create(text='Is cool')
+        type_id = 'creme_core-invalid'
+        data = {
+            'version': self.VERSION,
+            'workflows': [
+                {
+                    'uuid': str(uuid4()),
+                    'title': 'My workflow #1',
+                    'content_type': 'creme_core.fakecontact',
+                    'extra_data': {},
+
+                    'trigger': {
+                        'type': EntityCreationTrigger.type_id,
+                        'model': 'creme_core.fakecontact',
+                    },
+                    'conditions': [],
+                    'actions': [{
+                        'type': type_id,  # <===
+                        'entity': {'model': 'creme_core.fakecontact', 'type': 'created_entity'},
+                        'ptype': str(ptype.uuid),
+                    }],
+                },
+            ],
+        }
+
+        json_file = StringIO(json_dump(data))
+        json_file.name = 'config-17-12-2026.csv'
+
+        response = self.client.post(self.URL, data={'config': json_file})
+        self.assertFormError(
+            self.get_form_or_fail(response),
+            field='config',
+            errors=_('Invalid workflow action type: {}').format(type_id),
+        )
+
+    def test_workflows__invalid_action__data__fatal(self):
+        self.login_as_super(is_staff=True)
+
+        data = {
+            'version': self.VERSION,
+            'workflows': [
+                {
+                    'uuid': str(uuid4()),
+                    'title': 'My workflow #1',
+                    'content_type': 'creme_core.fakecontact',
+                    'extra_data': {},
+
+                    'trigger': {
+                        'type': EntityCreationTrigger.type_id,
+                        'model': 'creme_core.fakecontact',
+                    },
+                    'conditions': [],
+                    'actions': [{
+                        'type': PropertyAddingAction.type_id,
+                        'entity': {'model': 'creme_core.fakecontact', 'type': 'created_entity'},
+                        # 'ptype': ...,  # <===
+                    }],
+                }
+            ],
+        }
+
+        json_file = StringIO(json_dump(data))
+        json_file.name = 'config-17-12-2026.csv'
+
+        response = self.client.post(self.URL, data={'config': json_file})
+        # TODO
+        # self.assertFormError(
+        #     self.get_form_or_fail(response),
+        #     field='config',
+        #     errors=_('Invalid workflow action type: {}').format(type_id),
+        # )
+        self.assertContains(
+            response,
+            text=_(
+                'The action «{name}» is broken (original error: {error})'
+            ).format(name=_('Adding a property'), error="'ptype'"),
+            status_code=409,
+            html=True,
+        )
+
+    def test_workflows__invalid_action__data__softref(self):
+        self.login_as_super(is_staff=True)
+
+        # ptype = CremePropertyType.objects.create(text='Is cool')
+        # type_id = 'creme_core-invalid'
+        ptype_uuid = str(uuid4())
+        workflows_data = [
+            {
+                'uuid': str(uuid4()),
+                'title': 'My workflow #1',
+                'content_type': 'creme_core.fakecontact',
+                'extra_data': {},
+
+                'trigger': {
+                    'type': EntityCreationTrigger.type_id,
+                    'model': 'creme_core.fakecontact',
+                },
+                'conditions': [
+                    # {
+                    #     'conditions': [{
+                    #         'type': 'regular_field',
+                    #         'name': 'email',
+                    #         'value': {'operator': 'contains', 'values': [email]},
+                    #     }],
+                    #     'entity': {
+                    #         'model': 'creme_core.fakecontact', 'type': 'created_entity',
+                    #     },
+                    # },
+                ],
+                'actions': [{
+                    'type': PropertyAddingAction.type_id,
+                    'entity': {'model': 'creme_core.fakecontact', 'type': 'created_entity'},
+                    'ptype': ptype_uuid,
+                }],
+            }
+        ]
+        data = {
+            'version': self.VERSION,
+            'workflows': workflows_data,
+        }
+
+        json_file = StringIO(json_dump(data))
+        json_file.name = 'config-17-12-2026.csv'
+
+        response = self.client.post(self.URL, data={'config': json_file})
+        # TODO
+        # self.assertFormError(
+        #     self.get_form_or_fail(response),
+        #     field='config',
+        #     errors=_('Invalid workflow action type: {}').format(type_id),
+        # )
+        self.assertContains(
+            response,
+            text='TODO',
+            status_code=409,
+            html=True,
         )

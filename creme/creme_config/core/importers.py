@@ -50,6 +50,7 @@ from creme.creme_core.core.entity_filter.condition_handler import (
     SubFilterConditionHandler,
 )
 from creme.creme_core.core.function_field import function_field_registry
+from creme.creme_core.core.workflow import BrokenAction, workflow_registry
 from creme.creme_core.gui.custom_form import (
     EntityCellCustomFormExtra,
     EntityCellCustomFormSpecial,
@@ -172,7 +173,7 @@ class CellProxiesRegistry:
         return proxy_cls
 
     def get(self, type_id: str) -> type[CellProxy] | None:
-        "@param type_id: see EntityCell.type_id."
+        """@param type_id: see EntityCell.type_id."""
         return self._proxies_classes.get(type_id)
 
     def build_proxies_from_dicts(self, *, model, container_label, cell_dicts, validated_data):
@@ -1908,6 +1909,31 @@ class NotificationChannelsImporter(Importer):
 class WorkflowsImporter(Importer):
     def _validate_section(self, deserialized_section, validated_data):
         get_ct = ContentType.objects.get_by_portable_key
+
+        # TODO: methods in registry?
+        trigger_class_ids = {cls.type_id for cls in workflow_registry.trigger_classes}
+        action_class_ids = {cls.type_id for cls in workflow_registry.action_classes}
+
+        # TODO: proxy system for earlier error detection?
+        def validate_trigger(trigger_dict):
+            type_id = trigger_dict['type']
+            if type_id not in trigger_class_ids:
+                raise ValidationError(
+                    _('Invalid workflow trigger type: {}').format(type_id)
+                )
+
+            return trigger_dict
+
+        def validate_actions(action_dicts):
+            for action_dict in action_dicts:
+                type_id = action_dict['type']
+                if type_id not in action_class_ids:
+                    raise ValidationError(
+                        _('Invalid workflow action type: {}').format(type_id)
+                    )
+
+            return action_dicts
+
         self._data = data = [
             {
                 'content_type': get_ct(wf_info['content_type']),
@@ -1916,9 +1942,9 @@ class WorkflowsImporter(Importer):
                 'title': wf_info['title'],
                 'extra_data': wf_info['extra_data'],
 
-                'json_trigger': wf_info['trigger'],
+                'json_trigger': validate_trigger(wf_info['trigger']),
                 'json_conditions': wf_info['conditions'],
-                'json_actions': wf_info['actions'],
+                'json_actions': validate_actions(wf_info['actions']),
             } for wf_info in deserialized_section
         ]
 
@@ -1930,7 +1956,14 @@ class WorkflowsImporter(Importer):
         now_value = now()
         reason = pgettext('creme_config-workflow', 'Just imported')
         for data in self._data:
-            Workflow.objects.create(
+            wf = Workflow(
                 disabled=now_value, disabling_reason=reason,
                 **data
             )
+            wf.trigger.validate()
+
+            for action in wf.actions:
+                if isinstance(action, BrokenAction):
+                    raise ValueError(action.message)
+
+            wf.save()
