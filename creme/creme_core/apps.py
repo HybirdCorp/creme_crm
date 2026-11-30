@@ -673,6 +673,16 @@ class CremeCoreConfig(CremeAppConfig):
         # TODO: register_related_model(models.HeaderFilter, ...) ?
 
     @override
+    def register_icons(self, icon_registry):
+        from . import models
+
+        icon_registry.register(
+            models.CremePropertyType, 'images/property_%(size)s.png',
+        ).register(
+            models.RelationType,      'images/relations_%(size)s.png',
+        )
+
+    @override
     def register_function_fields(self, function_field_registry):
         from .function_fields import PropertiesField
         from .models.entity import CremeEntity
