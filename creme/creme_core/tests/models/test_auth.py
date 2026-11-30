@@ -191,10 +191,12 @@ class UserRoleTestCase(BaseAuthTestCase):
         self.assertSetEqual(set(), role.admin_4_apps)
 
         role.allowed_apps = ['creme_core', 'documents']
-        self.assertEqual({'creme_core', 'documents'}, role.allowed_apps)
+        self.assertSetEqual({'creme_core', 'documents'}, role.allowed_apps)
+        self.assertSetEqual({'creme_core', 'documents'}, role.extended_allowed_apps)
 
         role.admin_4_apps = ['creme_core', 'persons']
-        self.assertEqual({'creme_core', 'persons'}, role.admin_4_apps)
+        self.assertSetEqual({'creme_core', 'persons'}, role.admin_4_apps)
+        self.assertSetEqual({'creme_core', 'persons'}, role.extended_admin_4_apps)
 
         role.special_permissions = [user_config_perm, role_config_perm]
         expected_perms = {
@@ -209,9 +211,28 @@ class UserRoleTestCase(BaseAuthTestCase):
 
         role.save()
         role = self.refresh(role)
-        self.assertEqual({'creme_core', 'documents'}, role.allowed_apps)
-        self.assertEqual({'creme_core', 'persons'}, role.admin_4_apps)
+        self.assertSetEqual({'creme_core', 'documents'}, role.allowed_apps)
+        self.assertSetEqual({'creme_core', 'persons'}, role.admin_4_apps)
         self.assertDictEqual(expected_perms, role.special_permissions)
+
+    def test_extended_allowed_apps(self):
+        role = UserRole(name='Normal')
+
+        role.allowed_apps = ['creme_core', 'documents']
+        # TODO: better unit tests would require a real extending app in test mode...
+        self.assertSetEqual({'creme_core', 'documents'}, role.extended_allowed_apps)
+
+        role.allowed_apps = ['creme_core']
+        self.assertSetEqual({'creme_core'}, role.extended_allowed_apps)
+
+    def test_extended_admin_4_apps(self):
+        role = UserRole(name='Normal')
+
+        role.admin_4_apps = ['creme_core', 'persons']
+        self.assertSetEqual({'creme_core', 'persons'}, role.extended_admin_4_apps)
+
+        role.admin_4_apps = ['creme_core']
+        self.assertSetEqual({'creme_core'}, role.extended_admin_4_apps)
 
     def test_portable_key(self):
         role = self.create_role()

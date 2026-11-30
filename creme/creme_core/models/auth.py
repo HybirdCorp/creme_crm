@@ -197,6 +197,8 @@ class UserRole(models.Model):
         self._admin_4_apps = {*apps}
         self.raw_admin_4_apps = '\n'.join(self._admin_4_apps)
 
+        self._extended_admin_4_apps = None
+
     @property
     def allowed_apps(self) -> set[str]:
         if self._allowed_apps is None:
@@ -214,6 +216,8 @@ class UserRole(models.Model):
         """@param apps: App labels (strings)."""
         self._allowed_apps = {*apps}
         self.raw_allowed_apps = '\n'.join(self._allowed_apps)
+
+        self._extended_allowed_apps = None
 
     @property
     def special_permissions(self) -> dict[str, SpecialPermission]:
