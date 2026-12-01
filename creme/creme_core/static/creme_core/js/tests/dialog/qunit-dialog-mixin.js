@@ -64,7 +64,7 @@
 
             this.assert.equal(count, dialogs.length, '%d dialog(s) have to be opened'.format(count));
 
-            return dialogs.sort(function(a, b) {
+            return dialogs.get().sort(function(a, b) {
                 var za = parseInt($(a).css('z-index')),
                     zb = parseInt($(b).css('z-index'));
 
@@ -72,7 +72,7 @@
                 zb = isNaN(zb) ? 0 : zb;
 
                 return za - zb;
-            }).get();
+            });
         },
 
         assertOpenedDialog: function(message) {
