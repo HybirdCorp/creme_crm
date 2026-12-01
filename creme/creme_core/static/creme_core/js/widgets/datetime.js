@@ -1,6 +1,6 @@
 /*******************************************************************************
     Creme is a free/open-source Customer Relationship Management software
-    Copyright (C) 2009-2025  Hybird
+    Copyright (C) 2009-2026  Hybird
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU Affero General Public License as published by
@@ -122,6 +122,11 @@ creme.widget.DatePicker = creme.widget.declare('ui-creme-datepicker', {
         element.addClass('widget-ready');
     },
 
+    _destroy: function(element) {
+        element.datepicker('destroy');
+        this._datepicker = null;
+    },
+
     _updateDisabledState: function(element, disabled) {
         var state = disabled || this._readonly;
         this._datepicker.datepicker('option', 'disabled', state);
@@ -202,6 +207,11 @@ creme.widget.DateTimePicker = creme.widget.declare('ui-creme-datetimepicker', {
         this._datepicker.datepicker('option', 'disabled', state);
         this._buttons.prop('disabled', state);
         $('li input[type="text"],li input[type="number"]', element).prop('disabled', state);
+    },
+
+    _destroy: function(element) {
+        this._datepicker.datepicker('destroy');
+        this._datepicker = null;
     },
 
     val: function(element, value) {
