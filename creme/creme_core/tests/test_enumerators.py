@@ -160,43 +160,95 @@ class MiscEnumeratorsTestCase(CremeTestCase):
         user = self.get_root_user()
 
         cfield = CustomField.objects.create(
-            content_type=FakeContact, name='Languages', field_type=CustomField.ENUM,
+            content_type=FakeContact, name='Languages',
+            field_type=CustomField.ENUM,
+            enum_order=CustomField.EnumOrder.ID,
         )
 
-        create_evalue = partial(CustomFieldEnumValue.objects.create, custom_field=cfield)
-        lang_A = create_evalue(value='C')
-        lang_B = create_evalue(value='Python')
-        lang_C = create_evalue(value='Rust')
+        create_evalue = partial(
+            CustomFieldEnumValue.objects.create, custom_field=cfield,
+        )
+        lang1 = create_evalue(value='C')
+        lang2 = create_evalue(value='Rust')
+        lang3 = create_evalue(value='Python')
 
         enum = enumerators.CustomFieldEnumerator(cfield)
         self.assertListEqual(
             [
-                {'label': 'C',      'value': lang_A.pk},
-                {'label': 'Python', 'value': lang_B.pk},
-                {'label': 'Rust',   'value': lang_C.pk},
+                {'label': lang1.value, 'value': lang1.pk},
+                {'label': lang2.value, 'value': lang2.pk},
+                {'label': lang3.value, 'value': lang3.pk},
             ],
             enum.choices(user),
         )
 
         self.assertListEqual(
-            [{'label': 'Rust', 'value': lang_C.pk}],
+            [{'label': 'Rust', 'value': lang2.pk}],
             enum.choices(user, term='Ru'),
         )
 
         self.assertListEqual(
             [
-                {'label': 'C',      'value': lang_A.pk},
-                {'label': 'Python', 'value': lang_B.pk},
+                {'label': lang1.value, 'value': lang1.pk},
+                {'label': lang2.value, 'value': lang2.pk},
             ],
             enum.choices(user, limit=2),
         )
 
         self.assertListEqual(
             [
-                {'label': 'C',    'value': lang_A.pk},
-                {'label': 'Rust', 'value': lang_C.pk},
+                {'label': lang1.value,    'value': lang1.pk},
+                {'label': lang3.value, 'value': lang3.pk},
             ],
-            enum.choices(user, only=[lang_A.pk, lang_C.pk]),
+            enum.choices(user, only=[lang1.pk, lang3.pk]),
+        )
+
+    def test_customfield_enumerator__order__label(self):
+        cfield = CustomField.objects.create(
+            content_type=FakeContact, name='Languages',
+            field_type=CustomField.ENUM,
+            enum_order=CustomField.EnumOrder.LABEL,
+        )
+
+        create_evalue = partial(
+            CustomFieldEnumValue.objects.create, custom_field=cfield,
+        )
+        lang1 = create_evalue(value='C')
+        lang2 = create_evalue(value='Rust')
+        lang3 = create_evalue(value='Python')
+
+        self.assertListEqual(
+            [
+                {'label': lang1.value, 'value': lang1.pk},
+                {'label': lang3.value, 'value': lang3.pk},
+                {'label': lang2.value, 'value': lang2.pk},
+            ],
+            enumerators.CustomFieldEnumerator(cfield).choices(
+                user=self.get_root_user(),
+            ),
+        )
+
+    def test_customfield_enumerator__order__manual(self):
+        cfield = CustomField.objects.create(
+            content_type=FakeContact, name='Languages',
+            field_type=CustomField.ENUM,
+            enum_order=CustomField.EnumOrder.MANUAL,
+        )
+
+        create_evalue = partial(CustomFieldEnumValue.objects.create, custom_field=cfield)
+        lang1 = create_evalue(value='C',      order=2)
+        lang2 = create_evalue(value='Rust',   order=3)
+        lang3 = create_evalue(value='Python', order=1)
+
+        self.assertListEqual(
+            [
+                {'label': lang3.value, 'value': lang3.pk},
+                {'label': lang1.value, 'value': lang1.pk},
+                {'label': lang2.value, 'value': lang2.pk},
+            ],
+            enumerators.CustomFieldEnumerator(cfield).choices(
+                user=self.get_root_user(),
+            ),
         )
 
 

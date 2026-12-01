@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 from django.db import connection
 from django.db.models import Max, Min, Q, QuerySet
 from django.utils.formats import get_format
+from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
 from creme.creme_core.core.enumerable import enumerable_registry
@@ -107,15 +108,15 @@ def _get_value_quoter():
 
 
 class ChartHand:
-    "Class that computes abscissa & ordinate values of a ReportChart."
-    verbose_name: str = 'OVERRIDE_ME'
+    """Class that computes abscissa & ordinate values of a ReportChart."""
+    verbose_name: str | Promise = 'OVERRIDE_ME'
     hand_id: int  # Set by ChartHandRegistry decorator
 
     def __init__(self, chart: ReportChart):
         self._chart = chart
         self._y_calculator = y_calculator = AGGREGATORS_MAP[chart]
-        self.abscissa_error: str | None = None
-        self.ordinate_error: str | None = y_calculator.error
+        self.abscissa_error: str | Promise | None = None
+        self.ordinate_error: str | Promise | None = y_calculator.error
 
     def _listview_url_builder(self, extra_q: Q | None = None):
         from .lv_url import ListViewURLBuilder
@@ -949,7 +950,8 @@ class ChartHandCustomFK(_ChartHandCustomField):
         entities_filter = entities.filter(y_calculator.annotate_extra_q).filter
         build_url = self._listview_url_builder(extra_q=extra_q)
         related_instances = [
-            *CustomFieldEnumValue.objects.filter(custom_field=self._cfield),
+            # *CustomFieldEnumValue.objects.filter(custom_field=self._cfield),
+            *CustomFieldEnumValue.objects.filter_for_custom_field(self._cfield),
         ]
 
         if order == 'DESC':

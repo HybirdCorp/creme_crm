@@ -42,12 +42,13 @@ from ..base import AxisFieldsMixin, BaseReportsTestCase, Report
 from ..fake_models import FakeReportsColorCategory
 
 
+# TODO: move fetch tests to hands test cases
 class ChartTestCase(AxisFieldsMixin, BaseReportsTestCase):
     def _serialize_qfilter(self, **kwargs):
         return QSerializer().dumps(Q(**kwargs))
 
     def test_delete__not_used(self):
-        "No related Brick location."
+        """No related Brick location."""
         user = self.login_as_root_and_get()
 
         chart1 = self._create_documents_chart(user=user)
@@ -63,7 +64,7 @@ class ChartTestCase(AxisFieldsMixin, BaseReportsTestCase):
         self.assertStillExists(ibci2)
 
     def test_delete__used(self):
-        "There are Brick locations => cannot delete."
+        """There are Brick locations => cannot delete."""
         user = self.login_as_root_and_get()
         chart = self._create_documents_chart(user=user)
         ibci = SimpleChartFetcher(chart=chart).create_brick_config_item()
@@ -1975,8 +1976,9 @@ class ChartTestCase(AxisFieldsMixin, BaseReportsTestCase):
             content_type=self.ct_contact, name='Title', field_type=CustomField.ENUM,
         )
         create_enum_value = partial(CustomFieldEnumValue.objects.create, custom_field=cf)
-        hand = create_enum_value(value='Hand')
-        lord = create_enum_value(value='Lord')
+        hand   = create_enum_value(value='Hand',   order=3)
+        lord   = create_enum_value(value='Lord',   order=2)
+        knight = create_enum_value(value='Knight', order=1)
 
         create_contact = partial(FakeContact.objects.create, user=user, last_name='Stark')
         ned  = create_contact(first_name='Eddard')
@@ -2000,15 +2002,16 @@ class ChartTestCase(AxisFieldsMixin, BaseReportsTestCase):
         with self.assertNoException():
             x_asc, y_asc = chart.fetch(user)
 
-        self.assertListEqual([hand.value, lord.value], x_asc)
+        self.assertListEqual([hand.value, lord.value, knight.value], x_asc)
 
         def fmt(val):
             return '/tests/contacts?q_filter={}'.format(
                 self._serialize_qfilter(customfieldenum__value=val),
             )
 
-        self.assertListEqual([1, fmt(hand.id)], y_asc[0])
-        self.assertListEqual([2, fmt(lord.id)], y_asc[1])
+        self.assertListEqual([1, fmt(hand.id)],   y_asc[0])
+        self.assertListEqual([2, fmt(lord.id)],   y_asc[1])
+        self.assertListEqual([0, fmt(knight.id)], y_asc[2])
 
         # DESC -----------------------------------------------------------------
         x_desc, y_desc = chart.fetch(order='DESC', user=user)
@@ -2018,7 +2021,7 @@ class ChartTestCase(AxisFieldsMixin, BaseReportsTestCase):
         # Extra Q --------------------------------------------------------------
         extra_q = Q(first_name__startswith='B')
         x_xtra, y_xtra = chart.fetch(user=user, extra_q=extra_q)
-        self.assertListEqual([hand.value, lord.value], x_xtra)
+        self.assertListEqual([hand.value, lord.value, knight.value], x_xtra)
 
         extra_value, extra_url = y_xtra[1]
         self.assertEqual(1, extra_value)
@@ -2027,6 +2030,22 @@ class ChartTestCase(AxisFieldsMixin, BaseReportsTestCase):
             model=FakeContact,
             expected_q=extra_q & Q(customfieldenum__value=lord.id),
         )
+
+        # CustomField.enum_order == LABEL ---
+        cf.enum_order = CustomField.EnumOrder.LABEL
+        cf.save()
+        self.clear_global_info()
+
+        x_label, _y_label = self.refresh(chart).fetch(user)
+        self.assertListEqual([hand.value, knight.value, lord.value], x_label)
+
+        # CustomField.enum_order == MANUAL ---
+        cf.enum_order = CustomField.EnumOrder.MANUAL
+        cf.save()
+        self.clear_global_info()
+
+        x_manual, _y_manual = self.refresh(chart).fetch(user)
+        self.assertListEqual([knight.value, lord.value, hand.value], x_manual)
 
     def test_fetch__customfk__aggregate(self):
         user = self.login_as_root_and_get()

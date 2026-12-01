@@ -229,11 +229,11 @@ class CreatorCustomEnumerableChoiceField(CreatorCustomEnumChoiceMixin,
                 enumerator=CustomFieldEnumerator(custom_field=custom_field),
                 url=custom_choices_url,
                 empty_label=self.enum_empty_label,
-                user=self.user
+                user=self.user,
             )
         else:
             self.enum = EnumerableChoiceSet(
-                enumerator=EmptyEnumerator(None)
+                enumerator=EmptyEnumerator(None),
             )
 
     def _update_creation_info(self):

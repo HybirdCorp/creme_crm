@@ -1082,7 +1082,8 @@ li.ui-creme-navigation-item-id_creme_config-main > svg:nth-child(2) {
     fill: #666;
 }
 
-.creme_config-customfields-brick .cfields-config-required {
+.creme_config-customfields-brick .cfields-config-required,
+.creme_config-customfields-brick .cfields-config-ordered {
     font-size: 12px;
     font-weight: 500;
     color: hsla(216, 2%, 45%, 1);

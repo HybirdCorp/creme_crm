@@ -1419,6 +1419,7 @@ class ImportingTestCase(TransferBaseTestCase):
                 'uuid': str(uuid4()), 'ctype': ct_str_c, 'name': 'Hobbies',
                 'type': CustomField.MULTI_ENUM,
                 'requirement_mode': 'REQUIRED_AT_CREATION',
+                'enum_order': 'LABEL',
                 'choices': [
                     {
                         'uuid': str(uuid_enum21),
@@ -1463,6 +1464,7 @@ class ImportingTestCase(TransferBaseTestCase):
         self.assertEqual(
             CustomField.RequirementMode.REQUIRED, cfield3.requirement_mode,
         )
+        self.assertEqual(CustomField.EnumOrder.ID, cfield3.enum_order)
         self.assertCountEqual(
             cfield_data3['choices'],
             [
@@ -1479,6 +1481,7 @@ class ImportingTestCase(TransferBaseTestCase):
             CustomField.RequirementMode.REQUIRED_AT_CREATION,
             cfield4.requirement_mode,
         )
+        self.assertEqual(CustomField.EnumOrder.LABEL, cfield4.enum_order)
         self.assertCountEqual(
             cfield_data4['choices'],
             [

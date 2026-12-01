@@ -44,6 +44,7 @@ from creme.creme_core.gui.bricks import (  # SimpleBrick
     BrickManager,
     PaginatedBrick,
     QuerysetBrick,
+    _QuerysetBrickContext,
     brick_registry,
 )
 from creme.creme_core.gui.button_menu import button_registry
@@ -452,12 +453,22 @@ class CustomFieldsBrick(Brick):
         )
 
 
+# NB: _QuerysetBrickContext stores the order in the session at first display;
+#     it's annoying when the brick changes its attributes 'order_by' & wants to
+#     ignore the stored order.
+class VolatileQuerysetBrickContext(_QuerysetBrickContext):
+    def get_order_by(self, order_by):
+        return order_by
+
+
 class CustomEnumsBrick(_ConfigAdminBrick):
     id = _ConfigAdminBrick.generate_id('creme_config', 'custom_enums')
     verbose_name = 'Custom-field choices'
     dependencies = (core_models.CustomFieldEnumValue,)
-    order_by = 'id'  # TODO: 'value' ? a new field 'order' ?
+    order_by = 'id'
     template_name = 'creme_config/bricks/custom-enums.html'
+
+    context_class = VolatileQuerysetBrickContext
 
     # # def detailview_display(self, context):
     # def render(self, context):
@@ -468,13 +479,28 @@ class CustomEnumsBrick(_ConfigAdminBrick):
     #         ),
     #     ))
     def get_template_context(self, context, queryset=None, **extra_kwargs):
+        custom_field = context['custom_field']
+        manual_order = False
+
+        # TODO: unit test
+        match custom_field.enum_order:
+            case custom_field.EnumOrder.ID:
+                self.order_by = 'id'
+            case custom_field.EnumOrder.LABEL:
+                self.order_by = 'value'
+            case custom_field.EnumOrder.MANUAL:
+                self.order_by = 'order'
+                manual_order = True
+
         if queryset is None:
             queryset = core_models.CustomFieldEnumValue.objects.filter(
-                custom_field=context['custom_field'],
+                custom_field=custom_field,
             )
 
         return super().get_template_context(
-            context=context, queryset=queryset, **extra_kwargs
+            context=context, queryset=queryset,
+            manual_order=manual_order,
+            **extra_kwargs
         )
 
 

@@ -1,6 +1,6 @@
 ################################################################################
 #    Creme is a free/open-source Customer Relationship Management software
-#    Copyright (C) 2019-2025  Hybird
+#    Copyright (C) 2019-2026  Hybird
 #
 #    This program is free software: you can redistribute it and/or modify
 #    it under the terms of the GNU Affero General Public License as published by
@@ -38,7 +38,7 @@ from creme.creme_core.core import enumerable
 from creme.creme_core.core.field_tags import FieldTag
 from creme.creme_core.forms.base import CremeForm
 from creme.creme_core.forms.widgets import DatePickerMixin
-from creme.creme_core.models import Relation
+from creme.creme_core.models import CustomFieldEnumValue, Relation
 from creme.creme_core.utils.date_range import CustomRange
 
 logger = logging.getLogger(__name__)
@@ -753,9 +753,11 @@ class CustomChoiceField(BaseChoiceField):
         choices = super()._build_choices(null_label=null_label)
         choices.extend(
             {'value': cfid, 'label': cfvalue}
-            for cfid, cfvalue in self.cell.custom_field
-                                          .customfieldenumvalue_set
-                                          .values_list('id', 'value')
+            # for cfid, cfvalue in self.cell.custom_field.customfieldenumvalue_set
+            #                                            .values_list('id', 'value')
+            for cfid, cfvalue in CustomFieldEnumValue.objects.filter_for_custom_field(
+                self.cell.custom_field
+            ).values_list('id', 'value')
         )
 
         return choices
