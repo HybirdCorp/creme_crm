@@ -1,6 +1,6 @@
 /*******************************************************************************
     Creme is a free/open-source Customer Relationship Management software
-    Copyright (C) 2009-2025  Hybird
+    Copyright (C) 2009-2026  Hybird
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU Affero General Public License as published by
@@ -306,13 +306,13 @@ $.extend(creme.widget, {
 
     input: function(element) {
         var query = 'input.ui-creme-input.' + $(element).attr('widget');
-        var inputs = $('input.ui-creme-input.' + $(element).attr('widget'), element);
+        var inputs = $(query, element).get();
 
         if ($(element).is(query)) {
-            inputs.push(element);
+            inputs.push(element.get(0));
         }
 
-        return inputs;
+        return $(inputs);
     },
 
     is_valid: function(element) {
