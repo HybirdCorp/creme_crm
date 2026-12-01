@@ -329,9 +329,9 @@ creme.model.CheckListRenderer = creme.model.ListRenderer.sub({
     },
 
     items: function(target) {
-        return $('.checkbox-field', target).sort(function(a, b) {
+        return $(target.find('.checkbox-field').get().sort(function(a, b) {
             return parseInt($(a).attr('checklist-index')) - parseInt($(b).attr('checklist-index'));
-        });
+        }));
     },
 
     converter: function(converter) {
