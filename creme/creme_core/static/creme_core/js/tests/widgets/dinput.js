@@ -6,7 +6,7 @@ QUnit.module("creme.widgets.dinput.js", new QUnitMixin(QUnitAjaxMixin,
                                                        QUnitWidgetMixin));
 
 QUnit.test('creme.widget.DynamicInput.create (empty)', function(assert) {
-    var element = this.createDynamicInputTag();
+    var element = $(this.createInputHtml());
 
     creme.widget.create(element);
     assert.equal(element.hasClass('widget-active'), true);
@@ -17,7 +17,7 @@ QUnit.test('creme.widget.DynamicInput.create (empty)', function(assert) {
 });
 
 QUnit.test('creme.widget.DynamicInput.create (static)', function(assert) {
-    var element = this.createDynamicInputTag('this is a test');
+    var element = $(this.createInputHtml({value: 'this is a test'}));
 
     creme.widget.create(element);
     assert.equal(element.hasClass('widget-active'), true);
@@ -28,8 +28,10 @@ QUnit.test('creme.widget.DynamicInput.create (static)', function(assert) {
 });
 
 QUnit.test('creme.widget.DynamicInput.create (static, disabled)', function(assert) {
-    var element = this.createDynamicInputTag('this is a test');
-    element.attr('disabled', '');
+    var element = $(this.createInputHtml({
+        value: 'this is a test',
+        disabled: true
+    }));
 
     var widget = creme.widget.create(element);
 
@@ -37,7 +39,7 @@ QUnit.test('creme.widget.DynamicInput.create (static, disabled)', function(asser
     assert.equal(element.is('[disabled]'), true);
     assert.equal(widget.delegate._enabled, false);
 
-    element = this.createDynamicInputTag('this is a test');
+    element = $(this.createInputHtml({value: 'this is a test'}));
     assert.equal(element.is('[disabled]'), false);
 
     widget = creme.widget.create(element, {disabled: true});
@@ -48,8 +50,9 @@ QUnit.test('creme.widget.DynamicInput.create (static, disabled)', function(asser
 });
 
 QUnit.test('creme.widget.DynamicInput.placeholder', function(assert) {
-    var element = this.createDynamicInputTag();
-    element.attr('placeholder', 'edit this text');
+    var element = $(this.createInputHtml({
+        placeholder: 'edit this text'
+    }));
 
     creme.widget.create(element);
     assert.equal(element.hasClass('widget-active'), true);
@@ -64,7 +67,7 @@ QUnit.test('creme.widget.DynamicInput.placeholder', function(assert) {
 });
 
 QUnit.test('creme.widget.DynamicInput.reset', function(assert) {
-    var element = this.createDynamicInputTag('this is a test');
+    var element = $(this.createInputHtml({value: 'this is a test'}));
     var widget = creme.widget.create(element);
 
     assert.equal('this is a test', widget.val());

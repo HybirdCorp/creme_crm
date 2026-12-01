@@ -1,6 +1,6 @@
 /*******************************************************************************
     Creme is a free/open-source Customer Relationship Management software
-    Copyright (C) 2009-2025  Hybird
+    Copyright (C) 2009-2026  Hybird
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU Affero General Public License as published by
@@ -39,12 +39,11 @@ creme.widget.EntitySelector = creme.widget.declare('ui-creme-entityselector', {
         var self = this;
 
         this._backend = options.backend || creme.ajax.defaultCacheBackend();
-        this._enabled = creme.object.isFalse(options.disabled) && element.is(':not([disabled])');
+        this._enabled = creme.object.isFalse(options.disabled) && element.is(':not(.is-disabled)');
 
-        if (!this._enabled) {
-            $(element).attr('disabled', '');
-            $('button', element).attr('disabled', '');
-        }
+        var disabled = !this._enabled;
+        $(element).toggleClass('is-disabled', disabled);
+        $('button', element).toggleProp('disabled', disabled);
 
         $(element).on('click', function() {
             if (self._enabled) {
