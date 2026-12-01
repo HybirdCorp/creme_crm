@@ -818,7 +818,7 @@ CREME_CORE_CSS = [
     'main.css',
 
     # Content
-    'creme_core/css/jquery-css/creme-theme/jquery-ui-1.13.1.custom.css',
+    'creme_core/css/jquery-css/creme-theme/jquery-ui-1.14.2.custom.css',
     'creme_core/css/select2/select2-4.0.13.css',
     'creme_core/css/select2/select2-creme.css',
     'creme_core/css/tinymce/tmce8-creme.css',
@@ -880,7 +880,7 @@ CREME_LIB_JS = [
     'creme_core/js/lib/underscore/underscore-1.13.8.js',
     'creme_core/js/jquery/3.x/jquery-3.8.0.js',
     'creme_core/js/jquery/3.x/jquery-migrate-3.6.0.js',
-    'creme_core/js/jquery/ui/jquery-ui-1.13.1.js',
+    'creme_core/js/jquery/ui/jquery-ui-1.14.2.js',
     'creme_core/js/jquery/ui/jquery-ui-locale.js',
     'creme_core/js/jquery/extensions/jquery.dragtable.js',
     'creme_core/js/jquery/extensions/jquery.floatthead-2.2.5.js',
