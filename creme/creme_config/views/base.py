@@ -27,6 +27,10 @@ from creme.creme_core.views import generic
 _PERM = 'creme_core.can_admin'
 
 
+class ConfigPermissionsMixin(generic.base.PermissionsMixin):  # TODO: still useful??
+    permissions = _PERM
+
+
 class ConfigPortal(generic.BricksView):
     template_name = 'creme_config/portals/base.html'
     # brick_classes: list[type[Brick]] = []

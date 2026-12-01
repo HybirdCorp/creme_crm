@@ -42,6 +42,7 @@ from creme.creme_core.views.bricks import (
     BrickStateExtraDataSetting,
 )
 from creme.creme_core.views.generic.base import EntityCTypeRelatedMixin
+from creme.creme_core.views.generic.order import ReorderInstances
 from creme.creme_core.views.utils import json_update_from_widget_response
 
 from .. import bricks
@@ -278,6 +279,20 @@ class CustomEnumEdition(base.ConfigModelEdition):
     def check_instance_permissions(self, instance, user):
         if instance.custom_field.is_deleted:
             raise ConflictError(gettext('This custom field is deleted.'))
+
+
+class CustomEnumReordering(base.ConfigPermissionsMixin, ReorderInstances):
+    pk_url_kwarg = 'enum_id'
+
+    def get_queryset(self):
+        # TODO: rework ReorderInstances => attributes (remove mixin??)
+        self.check_view_permissions(user=self.request.user)
+
+        evalue = get_object_or_404(
+            CustomFieldEnumValue, pk=self.kwargs[self.pk_url_kwarg],
+        )
+
+        return CustomFieldEnumValue.objects.filter(custom_field=evalue.custom_field_id)
 
 
 class CustomEnumDeletion(generic.CremeDeletionMixin, base.ConfigModelEdition):

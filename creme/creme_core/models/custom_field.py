@@ -113,6 +113,10 @@ class CustomField(CremeModel):
         help_text=_('The description is notably used in forms to help user'),
     )
 
+    is_ordered = models.BooleanField(
+        _('Are choices manually ordered?'), default=False,  # TODO?? editable=False,
+    )
+
     objects = CustomFieldManager()
 
     creation_label = _('Create a custom field')
@@ -489,12 +493,18 @@ class CustomFieldEnumValue(CremeModel):
     uuid = models.UUIDField(
         unique=True, editable=False, default=uuid4,
     ).set_tags(viewable=False)
+    # NB:
+    #  - Not <default=1>, in order to distinguish an initialised value from a
+    #    non initialised one.  ????????????????????????
+    #  - Not <core_fields.BasicAutoField()> because ordering is made per
+    #    related CustomField instance.
+    order = models.PositiveIntegerField(editable=False, default=0)  # default=None)
 
     class Meta:
         app_label = 'creme_core'
         verbose_name = _('Choice of custom field')
         verbose_name_plural = _('Choices of custom field')
-        ordering = ('id',)  # TODO: field 'order' instead?
+        ordering = ('id',)
 
     def __str__(self):
         return self.value

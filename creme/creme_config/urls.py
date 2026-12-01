@@ -395,6 +395,11 @@ custom_fields_patterns = [
         name='creme_config__edit_custom_enum',
     ),
     re_path(
+        r'^enum/reorder/(?P<enum_id>\d+)[/]?$',
+        custom_field.CustomEnumReordering.as_view(),
+        name='creme_config__reorder_custom_enum',
+    ),
+    re_path(
         r'^enum/delete/(?P<enum_id>\d+)[/]?$',
         custom_field.CustomEnumDeletion.as_view(),
         name='creme_config__delete_custom_enum',

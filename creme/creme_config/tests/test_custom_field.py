@@ -6,6 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
+from parameterized import parameterized
 
 from creme.creme_config import bricks
 from creme.creme_config.constants import BRICK_STATE_HIDE_DELETED_CFIELDS
@@ -253,6 +254,7 @@ class CustomFieldFirstCreationTestCase(CremeTestCase):
         # self.assertCountEqual(['is_required', 'default_value'], fields2.keys())
         self.assertCountEqual(['requirement_mode', 'default_value'], fields2.keys())
         self.assertNotIn('enum_values', fields2)
+        self.assertNotIn('is_ordered', fields2)
 
         self.assertNoFormError(self.client.post(
             url,
@@ -282,7 +284,7 @@ class CustomFieldFirstCreationTestCase(CremeTestCase):
         self.assertIn(ct_orga, ctypes2)
 
     def test_int__default_value(self):
-        "Default value, required, description."
+        """Default value, required, description."""
         self.login_as_root()
         self.assertFalse(CustomField.objects.all())
 
@@ -337,7 +339,7 @@ class CustomFieldFirstCreationTestCase(CremeTestCase):
         self.assertEqual(IntegerMaker(def_val), cfield.default_value_maker)
 
     def test_enum(self):
-        "Default value, required, description."
+        """Default value, required, description."""
         self.login_as_root()
 
         ct = ContentType.objects.get_for_model(FakeOrganisation)
@@ -348,7 +350,7 @@ class CustomFieldFirstCreationTestCase(CremeTestCase):
         # Step 1
         name = 'Size'
         field_type = CustomField.ENUM
-        response2 = self.client.post(
+        response1 = self.client.post(
             url,
             data={
                 step_key: '0',
@@ -357,12 +359,13 @@ class CustomFieldFirstCreationTestCase(CremeTestCase):
                 '0-field_type':   field_type,
             },
         )
-        self.assertNoFormError(response2)
+        self.assertNoFormError(response1)
 
         # Step 2
         with self.assertNoException():
-            fields2 = response2.context['form'].fields
+            fields2 = response1.context['form'].fields
             enum_values_f = fields2['enum_values']
+            is_ordered_f = fields2['is_ordered']
 
         self.assertNotIn('default_value', fields2)
 
@@ -370,22 +373,69 @@ class CustomFieldFirstCreationTestCase(CremeTestCase):
         self.assertEqual(_('Available choices'), enum_values_f.label)
         self.assertTrue(enum_values_f.required)
 
+        self.assertIsInstance(is_ordered_f, forms.BooleanField)
+        self.assertFalse(is_ordered_f.required)
+        self.assertFalse(is_ordered_f.initial)
+
         self.assertNoFormError(self.client.post(
             url,
             data={
                 step_key: '1',
                 '1-requirement_mode': CustomField.RequirementMode.NOT_REQUIRED,
                 '1-enum_values': 'Eva01\nEva02\nEva03',
+                # '1-is_ordered': '',
             },
         ))
 
         cfield = self.get_object_or_fail(CustomField, content_type=ct, name=name)
         self.assertEqual(field_type, cfield.field_type)
+        self.assertFalse(cfield.is_ordered)
         self.assertListEqual(
             ['Eva01', 'Eva02', 'Eva03'],
             [*CustomFieldEnumValue.objects.filter(custom_field=cfield)
                                           .order_by('id')
                                           .values_list('value', flat=True)],
+        )
+
+    def test_enum__ordered(self):
+        self.login_as_root()
+
+        ct = ContentType.objects.get_for_model(FakeOrganisation)
+
+        url = reverse('creme_config__create_first_ctype_custom_field')
+        step_key = 'custom_field_first_creation_wizard-current_step'
+
+        # Step 1
+        name = 'Size'
+        field_type = CustomField.ENUM
+        self.assertNoFormError(self.client.post(
+            url,
+            data={
+                step_key: '0',
+                '0-content_type': ct.id,
+                '0-name': name,
+                '0-field_type': field_type,
+            },
+        ))
+
+        self.assertNoFormError(self.client.post(
+            url,
+            data={
+                step_key: '1',
+                '1-requirement_mode': CustomField.RequirementMode.NOT_REQUIRED,
+                '1-enum_values': 'Eva01\nEva02\nEva03',
+                '1-is_ordered': 'on',
+            },
+        ))
+
+        cfield = self.get_object_or_fail(CustomField, content_type=ct, name=name)
+        self.assertEqual(field_type, cfield.field_type)
+        self.assertTrue(cfield.is_ordered)
+        self.assertListEqual(
+            [('Eva01', 0), ('Eva02', 1), ('Eva03', 2)],
+            [*CustomFieldEnumValue.objects.filter(custom_field=cfield)
+                                          .order_by('id')
+                                          .values_list('value', 'order')],
         )
 
     def test_enum__empty_choices_list(self):
@@ -993,7 +1043,7 @@ class CustomFieldCreationTestCase(CremeTestCase):
 
 class CustomFieldEditionTestCase(CremeTestCase):
     def test_str(self):
-        "Fields: name, requirement_mode, description."
+        """Fields: name, requirement_mode, description."""
         self.login_as_standard(admin_4_apps=('creme_core',))
 
         name = 'nickname'
@@ -1014,6 +1064,7 @@ class CustomFieldEditionTestCase(CremeTestCase):
             _('Edit «{object}»').format(object=cfield),
             response.context.get('title'),
         )
+        self.assertNotIn('is_ordered', response.context['form'].fields)
 
         # Set name & requirement_mode ---
         name = name.title()
@@ -1156,8 +1207,45 @@ class CustomFieldEditionTestCase(CremeTestCase):
             DateTimeMaker.from_datetime(def_value), def_value_f.initial,
         )
 
+    @parameterized.expand([
+        CustomField.ENUM,
+        CustomField.MULTI_ENUM,
+    ])
+    def test_enum(self, field_type):
+        self.login_as_root()
+
+        cfield = CustomField.objects.create(
+            content_type=FakeContact,
+            name='Languages',
+            field_type=field_type,
+            is_ordered=False,
+        )
+
+        url = reverse('creme_config__edit_custom_field', args=(cfield.id,))
+        response1 = self.assertGET200(url)
+        with self.assertNoException():
+            is_ordered_f = response1.context['form'].fields['is_ordered']
+
+        self.assertIsInstance(is_ordered_f, forms.BooleanField)
+        self.assertFalse(is_ordered_f.initial)
+
+        # POST ---
+        self.assertNoFormError(self.client.post(
+            url,
+            data={
+                'name': cfield.name,
+                'requirement_mode': cfield.requirement_mode,
+                'is_ordered': 'on',
+            },
+        ))
+        self.assertTrue(self.refresh(cfield).is_ordered)
+
+        # ----
+        response3 = self.assertGET200(url)
+        self.assertTrue(response3.context['form'].fields['is_ordered'].initial)
+
     def test_error__uniqueness(self):
-        "content_type + name => unique together."
+        """content_type + name => unique together."""
         self.login_as_root()
 
         name = 'Nickname'
@@ -1614,10 +1702,11 @@ class CustomFieldEnumValuesTestCase(views_base.BrickTestCaseMixin,
         cfield2 = create_cfield(name='Countries')
 
         create_evalue = partial(CustomFieldEnumValue.objects.create, custom_field=cfield1)
-        create_evalue(value='C')
-        create_evalue(value='ABC')
-        create_evalue(value='Java')
-        create_evalue(value='Haskell', custom_field=cfield2)  # Should be ignored as duplicate
+        create_evalue(value='C',    order=2)
+        create_evalue(value='ABC',  order=1)
+        create_evalue(value='Java', order=4)
+        # Should be ignored (as duplicate, for order)
+        create_evalue(value='Haskell', custom_field=cfield2, order=7)
 
         url = reverse('creme_config__add_custom_enums', args=(cfield1.id,))
         self.assertGET200(url)
@@ -1626,12 +1715,32 @@ class CustomFieldEnumValuesTestCase(views_base.BrickTestCaseMixin,
         self.assertNoFormError(response)
 
         self.assertEqual(
-            ['C', 'ABC', 'Java', 'C++', 'Haskell'],
+            [('C', 2), ('ABC', 1), ('Java', 4), ('C++', 5), ('Haskell', 6)],
             [
-                cfev.value
-                for cfev in CustomFieldEnumValue.objects
-                                                .filter(custom_field=cfield1)
-                                                .order_by('id')
+                *CustomFieldEnumValue.objects.filter(
+                    custom_field=cfield1,
+                ).order_by('id').values_list('value', 'order'),
+            ],
+        )
+
+    def test_add_enum_values__no_existing_choice(self):
+        # self.login_as_standard(admin_4_apps=('creme_core',))
+        self.login_as_root()
+
+        cfield = CustomField.objects.create(
+            content_type=FakeContact, field_type=CustomField.ENUM,
+            name='Programming languages',
+        )
+        self.assertNoFormError(self.client.post(
+            reverse('creme_config__add_custom_enums', args=(cfield.id,)),
+            data={'choices': 'C++\nHaskell'},
+        ))
+        self.assertEqual(
+            [('C++', 0), ('Haskell', 1)],
+            [
+                *CustomFieldEnumValue.objects.filter(
+                    custom_field=cfield,
+                ).order_by('id').values_list('value', 'order'),
             ],
         )
 
@@ -1726,10 +1835,11 @@ class CustomFieldEnumValuesTestCase(views_base.BrickTestCaseMixin,
         cfield2 = create_cfield(name='Countries')
 
         create_evalue = partial(CustomFieldEnumValue.objects.create, custom_field=cfield1)
-        create_evalue(value='C')
-        create_evalue(value='ABC')
-        create_evalue(value='Java')
-        create_evalue(value='Haskell', custom_field=cfield2)  # Should be ignored as duplicate
+        create_evalue(value='C', order=2)
+        create_evalue(value='ABC', order=4)
+        create_evalue(value='Java', order=0)
+        # Should be ignored (as duplicate, for ordering)
+        create_evalue(value='Haskell', custom_field=cfield2, order=8)
 
         url = reverse('creme_config__add_custom_enum', args=(cfield1.id,))
         response = self.assertGET200(url)
@@ -1744,8 +1854,8 @@ class CustomFieldEnumValuesTestCase(views_base.BrickTestCaseMixin,
         # evalues = CustomFieldEnumValue.objects.filter(custom_field=cfield1).order_by('id')
         evalues = CustomFieldEnumValue.objects.filter(custom_field=cfield1)
         self.assertListEqual(
-            ['C', 'ABC', 'Java', 'Haskell'],
-            [cfev.value for cfev in evalues],
+            [('C', 2), ('ABC', 4), ('Java', 0), ('Haskell', 5)],
+            [(cfev.value, cfev.order) for cfev in evalues],
         )
         # self.assertWidgetResponse(response, evalues[3]) TODO ?
         created_evalue = evalues[3]
@@ -1755,6 +1865,28 @@ class CustomFieldEnumValuesTestCase(views_base.BrickTestCaseMixin,
                 'value': created_evalue.id,
             },
             response.json()
+        )
+
+    def test_add_enum_value_no_existing_choice(self):
+        self.login_as_root()
+
+        ct = ContentType.objects.get_for_model(FakeContact)
+        create_cfield = partial(
+            CustomField.objects.create,
+            content_type=ct,
+            field_type=CustomField.ENUM,
+        )
+        cfield1 = create_cfield(name='Programming languages')
+
+        self.assertNoFormError(self.client.post(
+            reverse('creme_config__add_custom_enum', args=(cfield1.id,)),
+            data={'choice': 'Haskell'},
+        ))
+
+        evalues = CustomFieldEnumValue.objects.filter(custom_field=cfield1)
+        self.assertListEqual(
+            [('Haskell', 0)],
+            [(cfev.value, cfev.order) for cfev in evalues],
         )
 
     def test_add_enum_value__duplicated_choice(self):
@@ -1884,6 +2016,50 @@ class CustomFieldEnumValuesTestCase(views_base.BrickTestCaseMixin,
             ),
             _('This custom field is deleted.'),
             status_code=409,
+        )
+
+    def test_reorder_enum_value(self):
+        self.login_as_standard(admin_4_apps=('creme_core',))
+
+        ct = ContentType.objects.get_for_model(FakeContact)
+        create_cfield = partial(
+            CustomField.objects.create,
+            content_type=ct,
+            field_type=CustomField.ENUM,
+        )
+        cfield1 = create_cfield(name='Programming languages')
+        cfield2 = create_cfield(name='OS')
+
+        create_evalue = partial(CustomFieldEnumValue.objects.create, custom_field=cfield1)
+        evalue11 = create_evalue(value='C',    order=1)
+        evalue12 = create_evalue(value='ABC',  order=2)
+        evalue13 = create_evalue(value='Java', order=3)
+        evalue21 = create_evalue(value='Haiku',   custom_field=cfield2, order=1)
+        evalue22 = create_evalue(value='Contiki', custom_field=cfield2, order=2)
+
+        url = reverse('creme_config__reorder_custom_enum', args=(evalue11.id,))
+        data = {'target': 3}
+        self.assertGET405(url, data=data)
+
+        self.assertPOST200(url, data=data)
+        self.assertEqual(3, self.refresh(evalue11).order)
+        self.assertEqual(1, self.refresh(evalue12).order)
+        self.assertEqual(2, self.refresh(evalue13).order)
+        self.assertEqual(1, self.refresh(evalue21).order)
+        self.assertEqual(2, self.refresh(evalue22).order)
+
+    def test_reorder_enum_value__forbidden(self):
+        self.login_as_standard()  # admin_4_apps=('creme_core',)
+
+        cfield = CustomField.objects.create(
+            content_type=FakeContact,
+            field_type=CustomField.MULTI_ENUM,
+            name='Programming languages',
+        )
+        evalue = CustomFieldEnumValue.objects.create(custom_field=cfield, value='A')
+        self.assertPOST403(
+            reverse('creme_config__reorder_custom_enum', args=(evalue.id,)),
+            data={'target': 2},
         )
 
     def test_delete_enum_value__not_used(self):
