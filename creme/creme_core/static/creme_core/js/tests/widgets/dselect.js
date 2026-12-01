@@ -105,10 +105,10 @@ QUnit.test('creme.widget.DynamicSelect.create (static, disabled)', function(asse
         choices: [
             {value: 1, label: 'a'},
             {value: 5, label: 'b'}
-        ]
+        ],
+        disabled: true
     }));
 
-    element.attr('disabled', '');
     assert.equal(element.is('[disabled]'), true);
 
     var widget = creme.widget.create(element, {backend: this.backend});

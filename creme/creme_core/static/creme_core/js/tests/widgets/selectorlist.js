@@ -31,18 +31,26 @@ QUnit.module("creme.widget.selectorlist.js", new QUnitMixin(QUnitAjaxMixin, QUni
         creme.widget.shutdown($('body'));
     },
 
-    createSelectorListTag: function(value, noauto, options) {
+    createSelectorListTag: function(options) {
+        options = Object.assign({
+            auto: true,
+            value: '',
+            disabled: false,
+            attrs: {}
+        }, options || {});
+
         var html = (
-            '<div class="ui-creme-widget ui-creme-selectorlist ${auto}" ${attrs} widget="ui-creme-selectorlist">' +
+            '<div class="ui-creme-widget ui-creme-selectorlist ${auto} ${disabled}" ${attrs} widget="ui-creme-selectorlist">' +
                 '<input type="hidden" class="ui-creme-input ui-creme-selectorlist" value="${value}"/>' +
                 '<div class="inner-selector-model" style="display:none;"/>' +
                 '<ul class="selectors ui-layout"/>' +
                 '<div class="add"/>' +
             '</div>'
         ).template({
-            auto: !noauto ? 'widget-auto' : '',
-            value: (Object.isNone(value) ? '' : String(value)).escapeHTML(),
-            attrs: this.htmlAttrs(options)
+            auto: options.auto ? 'widget-auto' : '',
+            disabled: options.disabled ? 'is-disabled' : '',
+            value: (Object.isNone(options.value) ? '' : String(options.value)).escapeHTML(),
+            attrs: this.htmlAttrs(options.attrs)
         });
 
         return $(html);
@@ -59,11 +67,14 @@ QUnit.module("creme.widget.selectorlist.js", new QUnitMixin(QUnitAjaxMixin, QUni
     },
 
     createCTypeSelectTag: function() {
-        var model = this.createDynamicSelectTag();
-
-        this.appendOptionTag(model, 'a', 15);
-        this.appendOptionTag(model, 'b', 5);
-        this.appendOptionTag(model, 'c', 3);
+        var model = $(this.createSelectHtml({
+            noEmpty: true,
+            choices: [
+                {value: 15, label: 'a'},
+                {value: 5, label: 'b'},
+                {value: 3, label: 'c'}
+            ]
+        }));
 
         return model;
     },
@@ -71,14 +82,22 @@ QUnit.module("creme.widget.selectorlist.js", new QUnitMixin(QUnitAjaxMixin, QUni
     createCTypeRTypeSelectorTag: function() {
         var model = this.createChainedSelectTag();
 
-        var ctype = this.createDynamicSelectTag();
-        this.appendOptionTag(ctype, 'a', 15);
-        this.appendOptionTag(ctype, 'b', 5);
-        this.appendOptionTag(ctype, 'c', 3);
+        var ctype = $(this.createSelectHtml({
+            noEmpty: true,
+            choices: [
+                {value: 15, label: 'a'},
+                {value: 5, label: 'b'},
+                {value: 3, label: 'c'}
+            ]
+        }));
 
-        var rtype = this.createDynamicSelectTag();
-        this.appendOptionTag(rtype, 'd', 1);
-        this.appendOptionTag(rtype, 'e', 6);
+        var rtype = $(this.createSelectHtml({
+            noEmpty: true,
+            choices: [
+                {value: 1, label: 'd'},
+                {value: 6, label: 'e'}
+            ]
+        }));
 
         this.appendChainedSelectorTag(model, 'ctype', ctype);
         this.appendChainedSelectorTag(model, 'rtype', rtype);
@@ -101,10 +120,14 @@ QUnit.test('creme.widgets.selectorlist.create (empty, no model)', function(asser
 
 QUnit.test('creme.widgets.selectorlist.create (empty, model)', function(assert) {
     var element = this.createSelectorListTag();
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'}
+        ]
+    }));
 
     this.appendSelectorListModelTag(element, ctype);
 
@@ -119,30 +142,38 @@ QUnit.test('creme.widgets.selectorlist.create (empty, model)', function(assert) 
 });
 
 QUnit.test('creme.widgets.selectorlist.create (empty, model, [disabled])', function(assert) {
-    var element = this.createSelectorListTag('', false, {disabled: ''});
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
+    var element = this.createSelectorListTag({auto: false, disabled: true});
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'}
+        ]
+    }));
     this.appendSelectorListModelTag(element, ctype);
 
-    assert.equal(element.is('[disabled]'), true);
+    assert.equal(element.is('.is-disabled'), true);
 
     var widget = creme.widget.create(element);
 
-    assert.equal(element.is('[disabled]'), true);
+    assert.equal(element.is('.is-disabled'), true);
     assert.equal(widget.delegate._enabled, false);
 });
 
 QUnit.test('creme.widgets.selectorlist.create (empty, model, {disabled: true})', function(assert) {
     var element = this.createSelectorListTag();
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'}
+        ]
+    }));
     this.appendSelectorListModelTag(element, ctype);
 
-    assert.equal(element.is('[disabled]'), false);
+    assert.equal(element.is('.is-disabled'), false);
 
     var widget = creme.widget.create(element, {disabled: true});
 
-    assert.equal(element.is('[disabled]'), true);
+    assert.equal(element.is('.is-disabled'), true);
     assert.equal(widget.delegate._enabled, false);
 });
 
@@ -150,14 +181,22 @@ QUnit.test('creme.widgets.selectorlist.create (empty, chained selector)', functi
     var element = this.createSelectorListTag();
     var model = this.createChainedSelectTag();
 
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'}
+        ]
+    }));
 
-    var rtype = this.createDynamicSelectTag();
-    this.appendOptionTag(rtype, 'd', 1);
-    this.appendOptionTag(rtype, 'e', 6);
+    var rtype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 1, label: 'd'},
+            {value: 6, label: 'e'}
+        ]
+    }));
 
     this.appendChainedSelectorTag(element, 'ctype', ctype);
     this.appendChainedSelectorTag(element, 'rtype', rtype);
@@ -172,7 +211,9 @@ QUnit.test('creme.widgets.selectorlist.create (empty, chained selector)', functi
 });
 
 QUnit.test('creme.widgets.selectorlist.create (value, no selector)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '12', rtype: 'rtype.3'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '12', rtype: 'rtype.3'}])
+    });
     var widget = creme.widget.create(element);
 
     assert.equal(element.hasClass('widget-active'), true);
@@ -184,7 +225,9 @@ QUnit.test('creme.widgets.selectorlist.create (value, no selector)', function(as
 });
 
 QUnit.test('creme.widgets.selectorlist.create (value, invalid selector)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([3]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([3])
+    });
     this.appendSelectorListModelTag(element, $('<div class="invalid"></div>'));
 
     var widget = creme.widget.create(element);
@@ -207,11 +250,17 @@ QUnit.test('creme.widgets.selectorlist.create (value, invalid selector)', functi
 });
 
 QUnit.test('creme.widgets.selectorlist.create (value, static selector)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([3, 5, 3, 15]));
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([3, 5, 3, 15])
+    });
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'}
+        ]
+    }));
 
     this.appendSelectorListModelTag(element, ctype);
 
@@ -231,7 +280,9 @@ QUnit.test('creme.widgets.selectorlist.create (value, static selector)', functio
 });
 
 QUnit.test('creme.widgets.selectorlist.create (value, chained selector)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -258,17 +309,23 @@ QUnit.test('creme.widgets.selectorlist.create (value, chained selector)', functi
 });
 
 QUnit.test('creme.widgets.selectorlist.create (invalid value, multiple dependencies)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: 'rtype.3', entity: null}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: 'rtype.3', entity: null}])
+    });
     var model = this.createChainedSelectTag();
 
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
-    this.appendOptionTag(ctype, 'd', 1);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'},
+            {value: 1, label: 'd'}
+        ]
+    }));
 
-    var rtype = this.createDynamicSelectTag('mock/rtype/${ctype}/options');
-    var entity = this.createDynamicSelectTag('mock/entity/${rtype}/${ctype}/options');
+    var rtype = $(this.createSelectHtml({url: 'mock/rtype/${ctype}/options'}));
+    var entity = $(this.createSelectHtml({url: 'mock/entity/${rtype}/${ctype}/options'}));
 
     this.appendChainedSelectorTag(model, 'ctype', ctype);
     this.appendChainedSelectorTag(model, 'rtype', rtype);
@@ -312,10 +369,14 @@ QUnit.test('creme.widgets.selectorlist.value (value, no selector)', function(ass
 
 QUnit.test('creme.widgets.selectorlist.value (value, static selector)', function(assert) {
     var element = this.createSelectorListTag();
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'}
+        ]
+    }));
 
     this.appendSelectorListModelTag(element, ctype);
 
@@ -347,16 +408,22 @@ QUnit.test('creme.widgets.selectorlist.value (value, static selector)', function
 });
 
 QUnit.test('creme.widgets.selectorlist.value (value, single dependency)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([])
+    });
     var model = this.createChainedSelectTag();
 
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
-    this.appendOptionTag(ctype, 'd', 1);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'},
+            {value: 1, label: 'd'}
+        ]
+    }));
 
-    var rtype = this.createDynamicSelectTag('mock/rtype/${ctype}/options');
+    var rtype = $(this.createSelectHtml({url: 'mock/rtype/${ctype}/options'}));
 
     this.appendChainedSelectorTag(model, 'ctype', ctype);
     this.appendChainedSelectorTag(model, 'rtype', rtype);
@@ -391,17 +458,23 @@ QUnit.test('creme.widgets.selectorlist.value (value, single dependency)', functi
 });
 
 QUnit.test('creme.widgets.selectorlist.value (value, multiple dependencies)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([])
+    });
     var model = this.createChainedSelectTag();
 
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
-    this.appendOptionTag(ctype, 'd', 1);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'},
+            {value: 1, label: 'd'}
+        ]
+    }));
 
-    var rtype = this.createDynamicSelectTag('mock/rtype/${ctype}/options');
-    var entity = this.createDynamicSelectTag('mock/entity/${rtype}/${ctype}/options');
+    var rtype = $(this.createSelectHtml({url: 'mock/rtype/${ctype}/options'}));
+    var entity = $(this.createSelectHtml({url: 'mock/entity/${rtype}/${ctype}/options'}));
 
     this.appendChainedSelectorTag(model, 'ctype', ctype);
     this.appendChainedSelectorTag(model, 'rtype', rtype);
@@ -440,15 +513,21 @@ QUnit.test('creme.widgets.selectorlist.value (value, multiple dependencies)', fu
 });
 
 QUnit.test('creme.widgets.selectorlist.multiple-change (single selector)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([])
+    });
     var model = this.createChainedSelectTag();
 
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
-    this.appendOptionTag(ctype, 'd', 18);
-    this.appendOptionTag(ctype, 'e', 24);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'},
+            {value: 18, label: 'd'},
+            {value: 24, label: 'e'}
+        ]
+    }));
 
     this.appendChainedSelectorTag(model, 'ctype', ctype);
 
@@ -500,20 +579,30 @@ QUnit.test('creme.widgets.selectorlist.multiple-change (single selector)', funct
 });
 
 QUnit.test('creme.widgets.selectorlist.multiple-change (multiple selector)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([])
+    });
     var model = this.createChainedSelectTag();
 
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
-    this.appendOptionTag(ctype, 'd', 18);
-    this.appendOptionTag(ctype, 'e', 24);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'},
+            {value: 18, label: 'd'},
+            {value: 24, label: 'e'}
+        ]
+    }));
 
-    var rtype = this.createDynamicSelectTag();
-    this.appendOptionTag(rtype, 'f', 1);
-    this.appendOptionTag(rtype, 'g', 6);
-    this.appendOptionTag(rtype, 'h', 17);
+    var rtype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 1, label: 'f'},
+            {value: 6, label: 'g'},
+            {value: 17, label: 'h'}
+        ]
+    }));
 
     this.appendChainedSelectorTag(model, 'ctype', ctype);
     this.appendChainedSelectorTag(model, 'rtype', rtype);
@@ -567,7 +656,9 @@ QUnit.test('creme.widgets.selectorlist.multiple-change (multiple selector)', fun
 });
 
 QUnit.test('creme.widgets.selectorlist.append (empty)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -589,7 +680,9 @@ QUnit.test('creme.widgets.selectorlist.append (empty)', function(assert) {
 });
 
 QUnit.test('creme.widgets.selectorlist.append (not empty)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -620,7 +713,9 @@ QUnit.test('creme.widgets.selectorlist.append (not empty)', function(assert) {
 });
 
 QUnit.test('creme.widgets.selectorlist.append (not empty, value)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -651,17 +746,23 @@ QUnit.test('creme.widgets.selectorlist.append (not empty, value)', function(asse
 });
 
 QUnit.test('creme.widgets.selectorlist.append (not empty, multiple dependencies, value)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: 'rtype.3', entity: null}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: 'rtype.3', entity: null}])
+    });
     var model = this.createChainedSelectTag();
 
-    var ctype = this.createDynamicSelectTag();
-    this.appendOptionTag(ctype, 'a', 15);
-    this.appendOptionTag(ctype, 'b', 5);
-    this.appendOptionTag(ctype, 'c', 3);
-    this.appendOptionTag(ctype, 'd', 1);
+    var ctype = $(this.createSelectHtml({
+        noEmpty: true,
+        choices: [
+            {value: 15, label: 'a'},
+            {value: 5, label: 'b'},
+            {value: 3, label: 'c'},
+            {value: 1, label: 'd'}
+        ]
+    }));
 
-    var rtype = this.createDynamicSelectTag('mock/rtype/${ctype}/options');
-    var entity = this.createDynamicSelectTag('mock/entity/${rtype}/${ctype}/options');
+    var rtype = $(this.createSelectHtml({url: 'mock/rtype/${ctype}/options'}));
+    var entity = $(this.createSelectHtml({url: 'mock/entity/${rtype}/${ctype}/options'}));
 
     this.appendChainedSelectorTag(model, 'ctype', ctype);
     this.appendChainedSelectorTag(model, 'rtype', rtype);
@@ -695,7 +796,9 @@ QUnit.test('creme.widgets.selectorlist.append (not empty, multiple dependencies,
 });
 
 QUnit.test('creme.widgets.selectorlist.removeAt (empty)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -714,7 +817,9 @@ QUnit.test('creme.widgets.selectorlist.removeAt (empty)', function(assert) {
 });
 
 QUnit.test('creme.widgets.selectorlist.removeAt (not empty)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -747,7 +852,9 @@ QUnit.test('creme.widgets.selectorlist.removeAt (not empty)', function(assert) {
 });
 
 QUnit.test('creme.widgets.selectorlist.remove (empty)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -766,7 +873,9 @@ QUnit.test('creme.widgets.selectorlist.remove (empty)', function(assert) {
 });
 
 QUnit.test('creme.widgets.selectorlist.remove (not empty)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '15', rtype: '6'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -799,7 +908,9 @@ QUnit.test('creme.widgets.selectorlist.remove (not empty)', function(assert) {
 });
 
 QUnit.test('creme.widgets.selectorlist.appendLast (not empty)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -818,7 +929,9 @@ QUnit.test('creme.widgets.selectorlist.appendLast (not empty)', function(assert)
 });
 
 QUnit.test('creme.widgets.selectorlist.appendLast (not empty, no clone last)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -837,7 +950,9 @@ QUnit.test('creme.widgets.selectorlist.appendLast (not empty, no clone last)', f
 });
 
 QUnit.test('creme.widgets.selectorlist (add button)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -855,7 +970,9 @@ QUnit.test('creme.widgets.selectorlist (add button)', function(assert) {
 });
 
 QUnit.test('creme.widgets.selectorlist (create button)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
@@ -873,7 +990,9 @@ QUnit.test('creme.widgets.selectorlist (create button)', function(assert) {
 });
 
 QUnit.test('creme.widgets.selectorlist (delete buttons)', function(assert) {
-    var element = this.createSelectorListTag(JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}]));
+    var element = this.createSelectorListTag({
+        value: JSON.stringify([{ctype: '3', rtype: '1'}, {ctype: '5', rtype: '6'}])
+    });
     var model = this.createCTypeRTypeSelectorTag();
 
     this.appendSelectorListModelTag(element, model);
