@@ -1427,17 +1427,25 @@ class ExportingTestCase(TransferBaseTestCase):
         cfield3 = create_cf(
             name='Languages', field_type=CustomField.ENUM,
             requirement_mode=CustomField.RequirementMode.REQUIRED,
+            enum_order=CustomField.EnumOrder.ID,
         )
         cfield4 = create_cf(
             name='Hobbies', field_type=CustomField.MULTI_ENUM,
             requirement_mode=CustomField.RequirementMode.REQUIRED_AT_CREATION,
+            enum_order=CustomField.EnumOrder.LABEL,
+        )
+        cfield5 = create_cf(
+            name='OS', field_type=CustomField.ENUM,
+            enum_order=CustomField.EnumOrder.MANUAL,
         )
 
         create_evalue = CustomFieldEnumValue.objects.create
-        eval1 = create_evalue(custom_field=cfield3, value='C')
-        eval2 = create_evalue(custom_field=cfield3, value='Python')
-        eval3 = create_evalue(custom_field=cfield4, value='Programming')
-        eval4 = create_evalue(custom_field=cfield4, value='Reading')
+        eval31 = create_evalue(custom_field=cfield3, value='C')
+        eval32 = create_evalue(custom_field=cfield3, value='Python')
+        eval41 = create_evalue(custom_field=cfield4, value='Programming')
+        eval42 = create_evalue(custom_field=cfield4, value='Reading')
+        eval51 = create_evalue(custom_field=cfield5, value='Debian')
+        eval52 = create_evalue(custom_field=cfield5, value='FreeBSD')
 
         response = self.assertGET200(self.URL)
         content = response.json()
@@ -1460,24 +1468,38 @@ class ExportingTestCase(TransferBaseTestCase):
                     'requirement_mode': 'REQUIRED',
                     'choices': [
                         {
-                            'uuid': str(eval1.uuid),
-                            'value': eval1.value,
+                            'uuid': str(eval31.uuid),
+                            'value': eval31.value,
                         }, {
-                            'uuid': str(eval2.uuid),
-                            'value': eval2.value,
+                            'uuid': str(eval32.uuid),
+                            'value': eval32.value,
                         },
                     ],
                 }, {
                     'uuid': str(cfield4.uuid), 'ctype': ct_str1,
                     'name': cfield4.name, 'type': cfield4.field_type,
                     'requirement_mode': 'REQUIRED_AT_CREATION',
+                    'enum_order': 'LABEL',
                     'choices': [
                         {
-                            'uuid': str(eval3.uuid),
-                            'value': eval3.value,
+                            'uuid': str(eval41.uuid),
+                            'value': eval41.value,
                         }, {
-                            'uuid': str(eval4.uuid),
-                            'value': eval4.value,
+                            'uuid': str(eval42.uuid),
+                            'value': eval42.value,
+                        },
+                    ],
+                }, {
+                    'uuid': str(cfield5.uuid), 'ctype': ct_str1,
+                    'name': cfield5.name, 'type': cfield5.field_type,
+                    'enum_order': 'MANUAL',
+                    'choices': [
+                        {
+                            'uuid': str(eval51.uuid),
+                            'value': eval51.value,
+                        }, {
+                            'uuid': str(eval52.uuid),
+                            'value': eval52.value,
                         },
                     ],
                 },

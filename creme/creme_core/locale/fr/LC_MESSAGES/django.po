@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Creme Creme-Core 3.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 09:53+0100\n"
+"POT-Creation-Date: 2026-12-11 16:12+0100\n"
 "Last-Translator: Hybird <contact@hybird.org>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
@@ -2544,6 +2544,15 @@ msgstr "Obligatoire"
 msgid "Required (at creation only)"
 msgstr "Obligatoire (seulement à la création)"
 
+msgid "Creation order"
+msgstr "Ordre de création"
+
+msgid "Alphabetical order"
+msgstr "Ordre alphabétique"
+
+msgid "Manual order"
+msgstr "Ordre manuel"
+
 msgid "Field name"
 msgstr "Nom du champ"
 
@@ -2568,6 +2577,9 @@ msgid "The description is notably used in forms to help user"
 msgstr ""
 "La description est notamment utilisée dans les formulaires pour aider "
 "l'utilisateur"
+
+msgid "Order of choices"
+msgstr "Ordre des choix"
 
 msgid "Create a custom field"
 msgstr "Créer un champ personnalisé"

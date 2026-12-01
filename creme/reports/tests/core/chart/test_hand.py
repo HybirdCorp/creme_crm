@@ -356,8 +356,14 @@ class ReportChartHandTestCase(CremeTestCase):
         self.assertEqual(_('By values (of custom choices)'), hand.verbose_name)
         self.assertIsNone(hand.abscissa_error)
 
+        self.assertListEqual(
+            [[], []],
+            [*hand.fetch(entities=FakeContact.objects.all(), order='ASC', user=user)],
+        )
+        # TODO: complete (filled, order, extra_q, aggregator...)
+
     def test_custom_field__invalid(self):
-        "Field does not exist."
+        """Field does not exist."""
         user = self.get_root_user()
         report = Report.objects.create(user=user, name='Field Test', ct=FakeContact)
         chart = ReportChart.objects.create(

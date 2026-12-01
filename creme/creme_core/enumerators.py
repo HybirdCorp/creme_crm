@@ -237,7 +237,7 @@ class VatEnumerator(MinionEnumerator):
 
 
 class CustomFieldEnumerator(enumerable.Enumerator):
-    """Similar to QSEnumerator but only for CustomField values."""
+    """Similar to QSEnumerator but only for CustomFieldEnumValues."""
     search_fields = ('value',)
     limit_choices_to = None
 
@@ -254,7 +254,9 @@ class CustomFieldEnumerator(enumerable.Enumerator):
         return q
 
     def _queryset(self, user):
-        qs = CustomFieldEnumValue.objects.filter(custom_field=self.custom_field)
+        # qs = CustomFieldEnumValue.objects.filter(custom_field=self.custom_field)
+        qs = CustomFieldEnumValue.objects.filter_for_custom_field(self.custom_field)
+
         limit_choices_to = self.limit_choices_to
 
         return qs.complex_filter(limit_choices_to) if limit_choices_to else qs

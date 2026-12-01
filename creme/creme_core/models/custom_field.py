@@ -27,6 +27,7 @@ from django import forms
 from django.core.validators import EMPTY_VALUES
 from django.db import models
 from django.utils.formats import date_format, number_format
+from django.utils.functional import Promise
 from django.utils.timezone import localtime
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -84,6 +85,11 @@ class CustomField(CremeModel):
         REQUIRED             = 2, _('Required')
         REQUIRED_AT_CREATION = 3, _('Required (at creation only)')
 
+    class EnumOrder(models.IntegerChoices):
+        ID     = 1, _('Creation order')
+        LABEL  = 2, _('Alphabetical order')
+        MANUAL = 3, _('Manual order')
+
     uuid = models.UUIDField(unique=True, editable=False, default=uuid4)
     name = models.CharField(_('Field name'), max_length=100)
     content_type = CTypeForeignKey(verbose_name=_('Related type'))
@@ -111,6 +117,10 @@ class CustomField(CremeModel):
     description = models.TextField(
         _('Description'), blank=True,
         help_text=_('The description is notably used in forms to help user'),
+    )
+
+    enum_order = models.PositiveSmallIntegerField(
+        _('Order of choices'), choices=EnumOrder, default=EnumOrder.ID,
     )
 
     objects = CustomFieldManager()
@@ -151,6 +161,10 @@ class CustomField(CremeModel):
     @default_value_maker.setter
     def default_value_maker(self, value: ValueMaker) -> None:
         self.json_default_value_maker = value.to_dict()
+
+    @property
+    def enum_order_label(self) -> str | Promise:
+        return self.EnumOrder(self.enum_order).label
 
     # def get_formfield(self, custom_value, user=None):
     #     return self.value_class.get_formfield(self, custom_value, user=user)
@@ -481,6 +495,21 @@ class CustomFieldBoolean(CustomFieldValue):
             self.save()
 
 
+class CustomFieldEnumValueManager(models.Manager):
+    def filter_for_custom_field(self, custom_field):
+        match custom_field.enum_order:
+            case custom_field.EnumOrder.ID:
+                order_by = 'id'
+            case custom_field.EnumOrder.LABEL:
+                order_by = 'value'
+            case custom_field.EnumOrder.MANUAL:
+                order_by = 'order'
+            case _:
+                raise ValueError(f'Invalid enum order value: {custom_field.enum_order}')
+
+        return self.filter(custom_field=custom_field).order_by(order_by)
+
+
 class CustomFieldEnumValue(CremeModel):
     custom_field = models.ForeignKey(
         CustomField, related_name='customfieldenumvalue_set', on_delete=models.CASCADE,
@@ -490,11 +519,17 @@ class CustomFieldEnumValue(CremeModel):
         unique=True, editable=False, default=uuid4,
     ).set_tags(viewable=False)
 
+    # NB: not <core_fields.BasicAutoField()> because ordering is made per
+    #     related CustomField instance.
+    order = models.PositiveIntegerField(editable=False, default=1)
+
+    objects = CustomFieldEnumValueManager()
+
     class Meta:
         app_label = 'creme_core'
         verbose_name = _('Choice of custom field')
         verbose_name_plural = _('Choices of custom field')
-        ordering = ('id',)  # TODO: field 'order' instead?
+        ordering = ('id',)
 
     def __str__(self):
         return self.value
@@ -571,9 +606,12 @@ class CustomFieldMultiEnum(CustomFieldValue):
 
     @staticmethod
     def _build_formfield(custom_field, formfield, user=None):
-        formfield.choices = CustomFieldEnumValue.objects\
-                                                .filter(custom_field=custom_field) \
-                                                .values_list('id', 'value')
+        # formfield.choices = CustomFieldEnumValue.objects.filter(
+        #     custom_field=custom_field,
+        # ).values_list('id', 'value')
+        formfield.choices = CustomFieldEnumValue.objects.filter_for_custom_field(
+            custom_field,
+        ).values_list('id', 'value')
         formfield.user = user
         formfield.custom_field = custom_field
 

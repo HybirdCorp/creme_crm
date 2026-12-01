@@ -535,6 +535,13 @@ class CustomFieldExporter(Exporter):
             case models.CustomField.RequirementMode.REQUIRED_AT_CREATION:
                 data['requirement_mode'] = 'REQUIRED_AT_CREATION'
 
+        match instance.enum_order:
+            case models.CustomField.EnumOrder.LABEL:
+                data['enum_order'] = 'LABEL'
+
+            case models.CustomField.EnumOrder.MANUAL:
+                data['enum_order'] = 'MANUAL'
+
         if cf_type in self.enum_types:
             data['choices'] = [
                 # NB: .values('uuid', 'value') is not serializable with the UUID objects

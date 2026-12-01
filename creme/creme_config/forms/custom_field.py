@@ -21,6 +21,7 @@ from functools import partial
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models.aggregates import Max
 from django.forms.widgets import Textarea
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -60,7 +61,7 @@ class CustomFieldMainStep(CremeModelForm):
     class Meta(CremeModelForm.Meta):
         model = CustomField
         # exclude = ('is_required',)
-        exclude = ('requirement_mode',)
+        exclude = ('requirement_mode', 'enum_order')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -96,7 +97,7 @@ class CustomFieldConstraintsStep(CremeModelForm):
     class Meta(CremeModelForm.Meta):
         model = CustomField
         # fields = ('is_required',)
-        fields = ('requirement_mode',)
+        fields = ('requirement_mode', 'enum_order')
 
     error_messages = {
         'duplicated_choice': _('The choice «{}» is duplicated.'),
@@ -123,6 +124,8 @@ class CustomFieldConstraintsStep(CremeModelForm):
                 label=_('Available choices'),
                 help_text=_('Give the possible choices (one per line)'),
             )
+        else:
+            del self.fields['enum_order']
 
     def clean(self):
         cdata = super().clean()
@@ -147,7 +150,10 @@ class CustomFieldConstraintsStep(CremeModelForm):
 
     def save(self, *args, **kwargs):
         instance = self.instance
-        maker = self.cleaned_data.get('default_value')
+        cdata = self.cleaned_data
+        instance.is_ordered = cdata.get('is_ordered', False)
+
+        maker = cdata.get('default_value')
         if maker is not None:
             instance.default_value_maker = maker
 
@@ -159,8 +165,8 @@ class CustomFieldConstraintsStep(CremeModelForm):
                 CustomFieldEnumValue.objects.create, custom_field=instance,
             )
 
-            for enum_value in choices:
-                create_enum_value(value=enum_value)
+            for order, enum_value in enumerate(choices, start=1):
+                create_enum_value(value=enum_value, order=order)
 
         return instance
 
@@ -174,7 +180,7 @@ class CustomFieldEditionForm(CremeModelForm):
     class Meta:
         model = CustomField
         # fields = ('name', 'is_required', 'description')
-        fields = ('name', 'requirement_mode', 'description')
+        fields = ('name', 'requirement_mode', 'description', 'enum_order')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -186,6 +192,9 @@ class CustomFieldEditionForm(CremeModelForm):
         )
         if default_value_f:
             self.fields['default_value'] = default_value_f
+
+        if instance.field_type not in (CustomField.ENUM, CustomField.MULTI_ENUM):
+            del self.fields['enum_order']
 
     def clean_name(self):
         name = self.cleaned_data['name']
@@ -202,7 +211,9 @@ class CustomFieldEditionForm(CremeModelForm):
 
     def save(self, *args, **kwargs):
         instance = self.instance
-        instance.default_value_maker = self.cleaned_data.get('default_value') or NoneMaker()
+        cdata = self.cleaned_data
+        instance.default_value_maker = cdata.get('default_value') or NoneMaker()
+        instance.is_ordered = cdata.get('is_ordered', False)
 
         super().save(*args, **kwargs)
 
@@ -242,9 +253,14 @@ class CustomEnumAddingForm(BaseCustomEnumAddingForm):
 
     def save(self):
         # cfield = super().save()  NOPE
+        # TODO: sub-query?
+        max_order = CustomFieldEnumValue.objects.filter(
+            custom_field=self.instance,
+        ).aggregate(Max('order')).get('order__max')
         enum_value = CustomFieldEnumValue.objects.create(
             custom_field=self.instance,
             value=self.cleaned_data['choice'],
+            order=1 if max_order is None else max_order + 1,
         )
 
         return enum_value
@@ -278,13 +294,21 @@ class CustomEnumsAddingForm(BaseCustomEnumAddingForm):
         # cfield = super().save()  NOPE
         cfield = self.instance
 
-        create_enum_value = partial(
-            CustomFieldEnumValue.objects.create,
+        # TODO: factorise
+        max_order = CustomFieldEnumValue.objects.filter(
             custom_field=cfield,
-        )
+        ).aggregate(Max('order')).get('order__max')
+        order = 1 if max_order is None else max_order + 1
 
-        for enum_value in self.cleaned_data['choices']:
-            create_enum_value(value=enum_value)
+        CustomFieldEnumValue.objects.bulk_create([
+            CustomFieldEnumValue(
+                custom_field=cfield,
+                value=enum_value,
+                order=enum_order,
+            ) for enum_order, enum_value in enumerate(
+                self.cleaned_data['choices'], start=order,
+            )
+        ])
 
         return cfield
 

@@ -39,17 +39,19 @@
 {#                            {{cfield.value_class.verbose_name}}{% if cfield.is_required %}&nbsp;<span class="cfields-config-required">{% translate '(required)' %}</span>{% endif %} #}
                             {{cfield.value_class.verbose_name}}
                             {% if cfield.requirement_mode == REQUIRED %}
-                                <span class="cfields-config-required">{% translate '(required)' %}</span>
+                             <span class="cfields-config-required">{% translate '(required)' %}</span>
                             {% elif cfield.requirement_mode == REQUIRED_AT_CREATION %}
-                                <span class="cfields-config-required">{% translate '(required at creation)' %}</span>
+                             <span class="cfields-config-required">{% translate '(required at creation)' %}</span>
                             {% endif %}
                             {% if cfield.is_enum %}
-                              {% if cfield.is_deleted %}
-                               {% blocktranslate with count=cfield.enum_count asvar enums_label %}See the choices (currently {{count}}){% endblocktranslate %}
-                              {% else %}
-                               {% blocktranslate with count=cfield.enum_count asvar enums_label %}See & manage the choices (currently {{count}}){% endblocktranslate %}
-                              {% endif %}
-                              {% brick_table_action id='redirect' url='creme_config__custom_enums'|url:cfield.id label=enums_label type='view' display='both' %}
+                             <span class="cfields-config-ordered">({{cfield.enum_order_label}})</span>
+
+                             {% if cfield.is_deleted %}
+                              {% blocktranslate with count=cfield.enum_count asvar enums_label %}See the choices (currently {{count}}){% endblocktranslate %}
+                             {% else %}
+                              {% blocktranslate with count=cfield.enum_count asvar enums_label %}See & manage the choices (currently {{count}}){% endblocktranslate %}
+                             {% endif %}
+                             {% brick_table_action id='redirect' url='creme_config__custom_enums'|url:cfield.id label=enums_label type='view' display='both' %}
                             {% endif %}
                         </td>
                         <td class="cfields-config-default">

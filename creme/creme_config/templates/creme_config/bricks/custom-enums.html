@@ -1,8 +1,8 @@
 {% extends 'creme_core/bricks/base/paginated-table.html' %}
-{% load i18n creme_bricks creme_perms %}
+{% load i18n creme_bricks creme_perms creme_widgets %}
 {% load url from creme_core_tags %}
 
-{% block brick_extra_class %}{{block.super}} creme_config-custom-enums-brick{% endblock %}
+{% block brick_extra_class %}{{block.super}} creme_config-custom-enums-brick{% if manual_order %} brick-reorderable{% endif %}{% endblock %}
 
 {% block brick_header_title %}
     {% brick_header_title title=_('{count} Choice') plural=_('{count} Choices') empty=_('Choices') icon='config' %}
@@ -15,10 +15,51 @@
 {% endblock %}
 
 {% block brick_table_columns %}
+    {% if manual_order %}
+     {% brick_table_column title='' class='configmodel-column-order' %}
+    {% endif %}
+
     {% brick_table_column title=_('Value') %}
     {% brick_table_column title=_('Action') status='action' colspan=2 %}
 {% endblock %}
 
+{% block brick_table_body %}
+{% widget_icon name='reorder' size='brick-table-action' class='icon brick-reorderable-handle-icon' as reorder_icon %}
+ {% with admin_perm=user|has_perm_to_admin:'creme_core' %}
+    <tbody{% if manual_order %} class="brick-reorderable-items ui-sortable"{% endif %}>
+      {% for enum_value in page.object_list %}
+       {% with deleted=custom_field.is_deleted %}
+        <tr
+          {% if manual_order %}
+            data-reorderable-item-order="{{page.start_index|add:forloop.counter0}}"
+            data-reorderable-item-url="{% url 'creme_config__reorder_custom_enum' enum_value.id %}"
+          {% endif %}
+        >
+            {% if manual_order %}
+             <td data-reorderable-handle-column class="ui-sortable-handle brick-configmodel-order" title="{% blocktranslate with type=objects_ctype %}Drag and drop to re-order this «{{type}}»{% endblocktranslate %}">
+                {{reorder_icon.render}}
+             </td>
+            {% endif %}
+            <td>{{enum_value.value}}</td>
+            <td {% brick_table_data_status action %}>
+              {% if not deleted %}
+                {% brick_table_action id='edit' url='creme_config__edit_custom_enum'|url:enum_value.id label=_('Edit this choice') enabled=admin_perm %}
+              {% endif%}
+            </td>
+            <td {% brick_table_data_status action %}>
+              {% if not deleted %}
+                {% brick_table_action id='edit' url='creme_config__delete_custom_enum'|url:enum_value.id label=_('Delete this choice') icon='delete' enabled=admin_perm %}
+              {% endif%}
+            </td>
+        </tr>
+       {% endwith %}
+      {% endfor %}
+    </tbody>
+ {% endwith %}
+{% endblock %}
+
+
+{% comment %}
 {% block brick_table_rows %}
  {% with admin_perm=user|has_perm_to_admin:'creme_core' %}
   {% for enum_value in page.object_list %}
@@ -40,6 +81,7 @@
   {% endfor %}
  {% endwith %}
 {% endblock %}
+{% endcomment %}
 
 {% block brick_table_empty %}
     {% translate 'No choice for this custom field' %}

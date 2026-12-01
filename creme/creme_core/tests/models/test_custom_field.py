@@ -147,6 +147,7 @@ class CustomFieldTestCase(CremeTestCase):
         self.assertEqual('', cfield.description)
         self.assertEqual(CustomFieldInteger, cfield.value_class)
         self.assertIsInstance(cfield.default_value_maker, NoneMaker)
+        self.assertEqual(cfield.enum_order, CustomField.EnumOrder.ID)
 
         # ---
         orga = self._create_orga()
@@ -569,10 +570,10 @@ by a man named Tochiro.
         )
         self.assertEqual(CustomFieldEnum, cfield.value_class)
         self.assertEqual(_('Choice list'), CustomFieldEnum.verbose_name)
+        self.assertEqual(_('Creation order'), cfield.enum_order_label)
 
         enum_value = CustomFieldEnumValue.objects.create(
-            custom_field=cfield,
-            value='BattleShip',
+            custom_field=cfield, value='BattleShip',
         )
         self.assertIsInstance(enum_value.uuid, UUID)
 
@@ -591,8 +592,14 @@ by a man named Tochiro.
         self.assertEqual(cfield,    formfield.custom_field)
         self.assertFalse(formfield.required)
 
+        cfield.enum_order = CustomField.EnumOrder.LABEL
+        self.assertEqual(_('Alphabetical order'), cfield.enum_order_label)
+
+        cfield.enum_order = CustomField.EnumOrder.MANUAL
+        self.assertEqual(_('Manual order'), cfield.enum_order_label)
+
     def test_enum__set_value_n_save(self):
-        "set_value_n_save()."
+        """set_value_n_save()."""
         cfield = CustomField.objects.create(
             name='Type of ship',
             field_type=CustomField.ENUM,
@@ -623,6 +630,37 @@ by a man named Tochiro.
         # ---
         with self.assertNumQueries(0):
             cf_value.set_value_n_save(enum_value2.id)
+
+    def test_enum__value__manager__filter_for_custom_field(self):
+        create_cfield = partial(
+            CustomField.objects.create,
+            field_type=CustomField.ENUM, content_type=FakeOrganisation,
+        )
+        cfield1 = create_cfield(name='Type of ship')
+        cfield2 = create_cfield(name='Type of plane')
+
+        create_evalue = CustomFieldEnumValue.objects.create
+        evalue11 = create_evalue(value='BattleShip',  custom_field=cfield1, order=2)
+        evalue12 = create_evalue(value='Transporter', custom_field=cfield1, order=1)
+        evalue13 = create_evalue(value='Submarine',   custom_field=cfield1, order=3)
+        create_evalue(value='Biplane', custom_field=cfield2)
+
+        self.assertListEqual(
+            [evalue11, evalue12, evalue13],
+            [*CustomFieldEnumValue.objects.filter_for_custom_field(cfield1)],
+        )
+
+        cfield1.enum_order = CustomField.EnumOrder.LABEL
+        self.assertListEqual(
+            [evalue11, evalue13, evalue12],
+            [*CustomFieldEnumValue.objects.filter_for_custom_field(cfield1)],
+        )
+
+        cfield1.enum_order = CustomField.EnumOrder.MANUAL
+        self.assertListEqual(
+            [evalue12, evalue11, evalue13],
+            [*CustomFieldEnumValue.objects.filter_for_custom_field(cfield1)],
+        )
 
     def test_multi_enum(self):
         cfield = CustomField.objects.create(
@@ -663,6 +701,53 @@ by a man named Tochiro.
                 (enum_value2.id, enum_value2.value),
             ],
             formfield.choices,
+        )
+
+    def test_multi_enum__formfield__order(self):
+        cfield = CustomField.objects.create(
+            name='Weapons',
+            field_type=CustomField.MULTI_ENUM,
+            content_type=FakeOrganisation,
+            enum_order=CustomField.EnumOrder.LABEL
+        )
+
+        create_enum_value = partial(
+            CustomFieldEnumValue.objects.create, custom_field=cfield,
+        )
+        enum_value1 = create_enum_value(value='Missiles', order=2)
+        enum_value2 = create_enum_value(value='Lasers',   order=3)
+        enum_value3 = create_enum_value(value='Rockets',  order=1)
+
+        orga = self._create_orga()
+
+        cf_value = CustomFieldMultiEnum.objects.create(
+            custom_field=cfield, entity=orga,
+        )
+        cf_value.value.set([enum_value1, enum_value2, enum_value3])
+
+        def build_formfield():
+            return cfield.get_formfield(
+                custom_value=cf_value, user=orga.user, creation=False,
+            )
+
+        self.assertListEqual(
+            [
+                (enum_value2.id, enum_value2.value),
+                (enum_value1.id, enum_value1.value),
+                (enum_value3.id, enum_value3.value),
+            ],
+            build_formfield().choices,
+        )
+
+        # Manual ---
+        cfield.enum_order = CustomField.EnumOrder.MANUAL
+        self.assertListEqual(
+            [
+                (enum_value3.id, enum_value3.value),
+                (enum_value1.id, enum_value1.value),
+                (enum_value2.id, enum_value2.value),
+            ],
+            build_formfield().choices,
         )
 
     def test_multi_enum__set_value_n_save(self):

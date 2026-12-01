@@ -1024,6 +1024,48 @@ class SearchFieldsTestCase(CremeTestCase):
         self.assertEqual('pk__in', k)
         self.assertSetEqual({ryu.id, ken.id, zangief.id}, {*v})
 
+    def test_custom_field__enum__order(self):
+        cfield = CustomField.objects.create(
+            name='Attack', field_type=CustomField.ENUM, content_type=FakeContact,
+            enum_order=CustomField.EnumOrder.LABEL,
+        )
+
+        create_evalue = CustomFieldEnumValue.objects.create
+        punch  = create_evalue(custom_field=cfield, value='Punch', order=3)
+        kick   = create_evalue(custom_field=cfield, value='Kick',  order=1)
+        hold   = create_evalue(custom_field=cfield, value='Hold',  order=2)
+
+        cell = EntityCellCustomField(cfield)
+
+        expected_choices = [
+            {'value': '',            'label': pgettext('creme_core-filter', 'All')},
+            {'value': lv_forms.NULL, 'label': _('* is empty *')},
+        ]
+        self.assertListEqual(
+            [
+                *expected_choices,
+
+                {'value': hold.id,  'label': hold.value},
+                {'value': kick.id,  'label': kick.value},
+                {'value': punch.id, 'label': punch.value},
+
+            ],
+            lv_forms.CustomChoiceField(cell=cell, user=self.user).choices,
+        )
+
+        # ---
+        cfield.enum_order = CustomField.EnumOrder.MANUAL
+        self.assertListEqual(
+            [
+                *expected_choices,
+
+                {'value': kick.id,  'label': kick.value},
+                {'value': hold.id,  'label': hold.value},
+                {'value': punch.id, 'label': punch.value},
+            ],
+            lv_forms.CustomChoiceField(cell=cell, user=self.user).choices,
+        )
+
     def test_custom_field__multi_enum(self):
         cfield = CustomField.objects.create(
             name='Attack', field_type=CustomField.MULTI_ENUM, content_type=FakeContact,

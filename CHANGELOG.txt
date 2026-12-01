@@ -46,7 +46,10 @@
             - When you replace+delete a Minion, it's now replaced in filters' conditions too ;
               notice that replace+delete is still forbidden if the Minion is used in a
               credentials filter or a condition of WorkFlow (it could evolve in future versions).
-            - The custom-fields can now be configured to be required only at creation.
+            - The custom-fields have been improved :
+                - They can now be configured to be required only at creation.
+                - The choices can now be ordered by alphabetical order, or manually ordered
+                  (creation order is still available).
             - Workflows have been improved :
                 - A new action is available: sending a notification.
                   You can now create customised notification channels, which are

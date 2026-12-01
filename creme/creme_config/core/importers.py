@@ -847,7 +847,7 @@ class FieldsConfigImporter(Importer):
 class CustomFieldsImporter(Importer):
     ENUM_TYPES = {
         CustomField.ENUM,
-        CustomField.MULTI_ENUM
+        CustomField.MULTI_ENUM,
     }
 
     def load_cfield(self, cfield_info: dict) -> dict:
@@ -884,6 +884,10 @@ class CustomFieldsImporter(Importer):
             data['requirement_mode'] = CustomField.RequirementMode[req_mode_str]
 
         if field_type in self.ENUM_TYPES:
+            order_str = cfield_info.get('enum_order')
+            if order_str:
+                data['enum_order'] = CustomField.EnumOrder[order_str]
+
             data['choices'] = [
                 {
                     'value': choice['value'],
