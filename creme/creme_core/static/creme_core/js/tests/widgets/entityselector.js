@@ -80,7 +80,7 @@ QUnit.test('creme.widget.EntitySelector.create (not empty, auto)', function(asse
 });
 
 QUnit.test('creme.widget.EntitySelector.create (auto, [disabled] attribute)', function(assert) {
-    var element = this.createEntitySelectorTag({disabled: ''});
+    var element = this.createEntitySelectorTag({disabled: true});
     creme.widget.input(element).val('1');
 
     var widget = creme.widget.create(element);
@@ -95,12 +95,12 @@ QUnit.test('creme.widget.EntitySelector.create (auto, {disabled: true} option)',
     var element = this.createEntitySelectorTag();
     creme.widget.input(element).val('2');
 
-    assert.equal(element.is('[disabled]'), false);
+    assert.equal(element.is('.is-disabled'), false);
 
     var widget = creme.widget.create(element, {disabled: true});
 
     assert.equal(element.hasClass('widget-ready'), true);
-    assert.equal(element.is('[disabled]'), true);
+    assert.equal(element.is('.is-disabled'), true);
     assert.equal(widget.delegate._enabled, false);
 
     assert.equal($('button', element).is('[disabled]'), true);
@@ -201,7 +201,7 @@ QUnit.test('creme.widget.EntitySelector.val (required)', function(assert) {
     assert.equal(false, button.is('.is-field-invalid'));
 
     // required
-    input.attr('required', '');
+    input.prop('required', true);
     creme.forms.validateHtml5Field(input);
     assert.equal(true, input.is(':required'));
     assert.equal(true, input.is(':invalid'));

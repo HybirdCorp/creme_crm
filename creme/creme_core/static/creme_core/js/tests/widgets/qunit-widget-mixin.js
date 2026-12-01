@@ -32,6 +32,8 @@
         },
 
         createDynamicInputTag: function(value, noauto) {
+            console.warn('This helper is deprecated; Use createInputHtml() instead.');
+
             var select = $('<input type="text" widget="ui-creme-dinput" class="ui-creme-dinput ui-creme-widget"/>');
 
             if (value !== undefined) {
@@ -43,6 +45,32 @@
             }
 
             return select;
+        },
+
+        createInputHtml: function(options) {
+            options = Object.assign({
+                auto: true,
+                value: '',
+                type: 'text',
+                disabled: false,
+                readonly: false,
+                placeholder: ''
+            }, options || {});
+
+            var html = (
+                '<input type="${type}" value="${value}" widget="ui-creme-dinput"' +
+                       ' class="ui-creme-dinput ui-creme-widget${auto}${readonly}"${disabled}${placeholder}>' +
+                '</input>'
+            ).template({
+                auto: options.auto ? ' widget-auto' : '',
+                readonly: options.readonly ? ' readonly' : '',
+                disabled: options.disabled ? ' disabled' : '',
+                value: options.value || '',
+                type: options.type || 'text',
+                placeholder: options.placeholder ? ' placeholder="${placeholder}"'.template(options) : ''
+            });
+
+            return html;
         },
 
         createSelectHtml: function(options) {
@@ -89,6 +117,8 @@
         },
 
         createDynamicSelectTag: function(url, noauto) {
+            console.warn('This helper is deprecated; Use createInputHtml() instead.');
+
             var select = $('<select widget="ui-creme-dselect" class="ui-creme-dselect ui-creme-widget"/>');
 
             if (url !== undefined) {
@@ -117,19 +147,21 @@
         createEntitySelectorTag: function(options, noauto) {
             options = Object.assign({
                 label: "select a mock",
-                labelURL: "mock/label/${id}"
+                labelURL: "mock/label/${id}",
+                disabled: false
             }, options || {});
 
             var value = _.pop(options, 'value', '');
             var auto = _.pop(options, 'auto', !noauto);
 
             var html = (
-                '<span class="ui-creme-widget ui-creme-entityselector ${auto}" ${attrs} widget="ui-creme-entityselector">' +
+                '<span class="ui-creme-widget ui-creme-entityselector ${auto} ${disabled}" ${attrs} widget="ui-creme-entityselector">' +
                     '<input type="text" class="ui-creme-entityselector ui-creme-input" value="${value}" />' +
                     '<button type="button"></button>' +
                 '</span>'
             ).template({
                 auto: auto ? 'widget-auto' : '',
+                disabled: options.disabled ? 'is-disabled' : '',
                 attrs: this.htmlAttrs(options),
                 value: (Object.isNone(_.pop(value)) ? '' : String(value)).escapeHTML()
             });

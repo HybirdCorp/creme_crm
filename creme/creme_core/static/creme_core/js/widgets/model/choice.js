@@ -320,7 +320,7 @@ creme.model.CheckListRenderer = creme.model.ListRenderer.sub({
         item.toggleAttr('tags', data.tags, (data.tags || []).join(' '))
             .toggleClass('hidden', !data.visible)
             .toggleProp('disabled', disabled)
-            .toggleAttr('readonly', readonly)
+            .toggleProp('readonly', readonly)
             .attr('checklist-index', index);
     },
 

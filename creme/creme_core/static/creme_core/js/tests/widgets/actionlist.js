@@ -54,9 +54,10 @@ QUnit.module("creme.widget.actionlist.js", new QUnitMixin(QUnitAjaxMixin,
         }, options || {});
 
         var list = $((
-            '<ul class="ui-creme-widget ui-creme-actionbuttonlist ${auto}" ${attrs} widget="ui-creme-actionbuttonlist"></ul>'
+            '<ul class="ui-creme-widget ui-creme-actionbuttonlist ${auto} ${disabled}" ${attrs} widget="ui-creme-actionbuttonlist"></ul>'
         ).template({
             auto: options.noauto ? '' : 'widget-auto',
+            disabled: options.disabled ? 'is-disabled' : '',
             attrs: Object.entries(options.options || {}).map(function(opt) {
                 return '${0}="${1}"'.template(opt);
             }).join(' ')
@@ -188,16 +189,14 @@ QUnit.test('creme.widgets.actionlist.create (disabled actionlist, html)', functi
 
     var element = this.createActionListTag({
         delegate: delegate,
-        options: {
-            disabled: true
-        },
+        disabled: true,
         buttons: [
             {name: 'create', attrs: {popupUrl: 'mock/create/popup'}},
             {name: 'reset', attrs: {action: 'reset'}}
         ]
     });
 
-    assert.equal(element.is('[disabled]'), true);
+    assert.equal(element.is('.is-disabled'), true);
     assert.equal(delegate.is('[disabled]'), false);
 
     var widget = creme.widget.create(element, {backend: this.backend});
@@ -205,7 +204,7 @@ QUnit.test('creme.widgets.actionlist.create (disabled actionlist, html)', functi
     assert.equal(element.hasClass('widget-ready'), true);
     assert.equal(widget.selector().length, 1);
 
-    assert.equal(element.is('[disabled]'), true);
+    assert.equal(element.is('.is-disabled'), true);
     assert.equal(widget.delegate._enabled, false);
     assert.equal(widget.selector().is('[disabled]'), true);
 
@@ -234,7 +233,7 @@ QUnit.test('creme.widgets.actionlist.create (disabled actionlist, option)', func
         ]
     });
 
-    assert.equal(element.is('[disabled]'), false);
+    assert.equal(element.is('.is-disabled'), false);
     assert.equal(delegate.is('[disabled]'), false);
 
     var widget = creme.widget.create(element, {disabled: true, backend: this.backend});
@@ -242,7 +241,7 @@ QUnit.test('creme.widgets.actionlist.create (disabled actionlist, option)', func
     assert.equal(element.hasClass('widget-ready'), true);
     assert.equal(widget.selector().length, 1);
 
-    assert.equal(element.is('[disabled]'), true);
+    assert.equal(element.is('.is-disabled'), true);
     assert.equal(widget.delegate._enabled, false);
     assert.equal(widget.selector().is('[disabled]'), true);
 
@@ -267,7 +266,7 @@ QUnit.test('creme.widgets.actionlist.create (disabled action)', function(assert)
         ]
     });
 
-    assert.equal(element.is('[disabled]'), false);
+    assert.equal(element.is('.is-disabled'), false);
     assert.equal(delegate.is('[disabled]'), false);
 
     var widget = creme.widget.create(element, {backend: this.backend});
@@ -276,7 +275,7 @@ QUnit.test('creme.widgets.actionlist.create (disabled action)', function(assert)
     assert.equal(widget.selector().length, 1);
     assert.equal(widget.actionButtons().length, 2);
 
-    assert.equal(element.is('[disabled]'), false);
+    assert.equal(element.is('.is-disabled'), false);
     assert.equal(widget.delegate._enabled, true);
     assert.equal(widget.selector().is('[disabled]'), false);
 
