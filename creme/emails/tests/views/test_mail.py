@@ -948,7 +948,7 @@ class EntityEmailCreationFromTemplateTestCase(BaseEntityEmailViewsTestCase):
         )
         self.assertGET403(self._build_send_from_template_url(contact))
 
-    @parameterized.expand([REL_SUB_MAIL_SENT, REL_SUB_MAIL_RECEIVED])
+    @parameterized.expand([REL_SUB_MAIL_SENT, REL_SUB_MAIL_RECEIVED, REL_SUB_RELATED_TO])
     def test_disabled_rtype(self, rtype_id):
         user = self.login_as_root_and_get()
         contact = Contact.objects.create(
@@ -966,6 +966,16 @@ class EntityEmailCreationFromTemplateTestCase(BaseEntityEmailViewsTestCase):
         finally:
             rtype.enabled = True
             rtype.save()
+
+    def test_is_staff(self):
+        self.login_as_super(is_staff=True)
+        contact = Contact.objects.create(
+            user=self.get_root_user(),
+            first_name='Vincent', last_name='Law',
+            email='vincent.law@immigrates.rmd',
+        )
+
+        self.assertGET409(self._build_send_from_template_url(contact))
 
 
 class EntityEmailLinkingTestCase(BaseEntityEmailViewsTestCase):

@@ -1,3 +1,23 @@
+== Version 2.8.8 ==
+
+  Users side :
+  ------------
+    # A bug with the filter operator "is empty" has been fixed;
+      it did not work if there were several fields with the same type.
+    # Several JavaScript libraries were updated:
+      - jQuery (3.8.0) & jQuery-migrate (3.6.0).
+      - jquery-ui (1.13.3).
+      - momentjs (2.31.0).
+      - underscorejs (1.13.8).
+      - jquery.floathead (2.2.5).
+    # Some fixes were made in CSS.
+    # Apps :
+        * Emails :
+            - Several issues in the view to send email from a template have been fixed :
+                - Staff users are not allowed to use it anymore.
+                - The view is disabled when the relation-type "related to the email" is disabled.
+
+
 == Version 2.8.7 ==
 
   Users side :

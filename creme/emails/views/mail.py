@@ -1,6 +1,6 @@
 ################################################################################
 #    Creme is a free/open-source Customer Relationship Management software
-#    Copyright (C) 2009-2025  Hybird
+#    Copyright (C) 2009-2026  Hybird
 #
 #    This program is free software: you can redistribute it and/or modify
 #    it under the terms of the GNU Affero General Public License as published by
@@ -77,12 +77,19 @@ class EntityEmailWizard(EntityRelatedMixin, generic.EntityCreationWizardPopup):
     title = _('Sending an email to «{entity}»')
     submit_label = _('Send the email')
 
+    def check_view_permissions(self, user):
+        super().check_view_permissions(user=user)
+
+        if user.is_staff:
+            raise ConflictError(gettext('Staff users cannot send email'))
+
     def check_related_entity_permissions(self, entity, user):
         user.has_perm_to_view_or_die(entity)
         user.has_perm_to_link_or_die(entity)
 
         get_object_or_404(RelationType, id=constants.REL_SUB_MAIL_SENT).is_enabled_or_die()
         get_object_or_404(RelationType, id=constants.REL_SUB_MAIL_RECEIVED).is_enabled_or_die()
+        get_object_or_404(RelationType, id=constants.REL_SUB_RELATED_TO).is_enabled_or_die()
 
     def done_save(self, form_list):
         for form in form_list:
