@@ -1,4 +1,4 @@
-__version__ = '2.8.7'
+__version__ = '2.8.8'
 
 
 def get_version():

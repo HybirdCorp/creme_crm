@@ -1,9 +1,15 @@
-== Version 2.8.8 Work in progress (not released -- this is a draft) ==
+== Version 2.8.8 ==
 
   Users side :
   ------------
     # A bug with the filter operator "is empty" has been fixed;
       it did not work if there were several fields with the same type.
+    # Several JavaScript libraries were updated:
+      - jQuery (3.8.0) & jQuery-migrate (3.6.0).
+      - jquery-ui (1.13.3).
+      - momentjs (2.31.0).
+      - underscorejs (1.13.8).
+      - jquery.floathead (2.2.5).
     # Some fixes were made in CSS.
     # Apps :
         * Emails :
