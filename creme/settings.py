@@ -880,7 +880,7 @@ CREME_LIB_JS = [
     'creme_core/js/lib/underscore/underscore-1.13.8.js',
     'creme_core/js/jquery/3.x/jquery-3.8.0.js',
     'creme_core/js/jquery/3.x/jquery-migrate-3.6.0.js',
-    'creme_core/js/jquery/ui/jquery-ui-1.13.1.js',
+    'creme_core/js/jquery/ui/jquery-ui-1.13.3.js',
     'creme_core/js/jquery/ui/jquery-ui-locale.js',
     'creme_core/js/jquery/extensions/jquery.dragtable.js',
     'creme_core/js/jquery/extensions/jquery.floatthead-2.2.5.js',
