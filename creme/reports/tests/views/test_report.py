@@ -1603,21 +1603,24 @@ class ReportFieldTestCase(BaseReportsTestCase):
         return reverse('reports__link_report', args=(rfield.id,))
 
     def test_reorder(self):
-        user = self.login_as_root_and_get()
+        user = self.login_as_standard(
+            allowed_apps=('creme_core', 'reports'),
+        )
+        self.add_credentials(user.role, own=['CHANGE'])
 
         report = self._create_contacts_report(user=user, name='trinita')
         rfield = self.get_field_or_fail(report, 'user')
         url = reverse('reports__reorder_field', args=(report.id, rfield.id,))
         self.assertGET405(url, data={'target': 1})
 
-        self.client.post(url, data={'target': 1})
+        self.assertPOST200(url, data={'target': 1})
         self.assertListEqual(
             ['user', 'last_name', REL_SUB_HAS, 'get_pretty_properties'],
             [f.name for f in report.fields.order_by('order')],
         )
 
     def test_reorder__error(self):
-        "Report & Field do not match."
+        """Report & Field do not match."""
         user = self.login_as_root_and_get()
 
         report1 = self._create_simple_contacts_report(user=user, name='Hill')
@@ -1628,6 +1631,60 @@ class ReportFieldTestCase(BaseReportsTestCase):
             reverse('reports__reorder_field', args=(report2.id, rfield.id,)),
             data={'target': 1},
         )
+
+    def test_reorder__app_perm(self):
+        user = self.login_as_standard(
+            allowed_apps=('creme_core', ),  # 'reports'
+        )
+        self.add_credentials(user.role, own=['CHANGE'])
+
+        report = self._create_contacts_report(user=user, name='trinita')
+        rfield = self.get_field_or_fail(report, 'user')
+
+        response = self.client.post(
+            reverse('reports__reorder_field', args=(report.id, rfield.id,)),
+            data={'target': 1}
+        )
+        self.assertContains(
+            response=response,
+            text=_('You are not allowed to access to the app: {}').format(
+                _('Reports'),
+            ),
+            status_code=403,
+            html=True,
+        )
+
+    def test_reorder__edition_perm(self):
+        user = self.login_as_standard(
+            allowed_apps=('creme_core', 'reports'),
+        )
+        # self.add_credentials(user.role, own=['CHANGE'])
+
+        report = self._create_contacts_report(user=user, name='trinita')
+        rfield = self.get_field_or_fail(report, 'user')
+
+        response = self.client.post(
+            reverse('reports__reorder_field', args=(report.id, rfield.id,)),
+            data={'target': 1}
+        )
+        self.assertContains(
+            response=response,
+            text=_('You are not allowed to edit this entity: {}').format(
+                _('Entity #{id} (not viewable)').format(id=report.id)
+            ),
+            status_code=403,
+            html=True,
+        )
+
+    def test_reorder__not_logged(self):
+        user = self.get_root_user()
+
+        report = self._create_contacts_report(user=user, name='trinita')
+        rfield = self.get_field_or_fail(report, 'user')
+
+        url = reverse('reports__reorder_field', args=(report.id, rfield.id,))
+        response = self.assertPOST(302, url, data={'target': 1})
+        self.assertRedirects(response, '{}?next={}'.format(reverse('creme_login'), url))
 
     def test_edition(self):
         user = self.login_as_root_and_get()
