@@ -1,7 +1,7 @@
 from datetime import timedelta
 from functools import partial
 
-from django.apps import apps
+# from django.apps import apps
 from django.db.models.deletion import PROTECT, SET_NULL
 from django.forms import CharField
 from django.urls import reverse
@@ -51,7 +51,7 @@ from creme.creme_core.models import (
     Workflow,
 )
 from creme.creme_core.models.history import TYPE_EDITION, HistoryLine
-from creme.creme_core.tests.base import CremeTestCase
+from creme.creme_core.tests.base import CremeTestCase, skipIfNotInstalled
 from creme.creme_core.tests.fake_bricks import FakeAppPortalBrick
 from creme.creme_core.tests.views import base as views_base
 from creme.creme_core.utils.translation import smart_model_verbose_name
@@ -61,17 +61,16 @@ from ..registry import config_registry
 
 
 class GenericPortalsTestCase(views_base.BrickTestCaseMixin, CremeTestCase):
-    def setUp(self):
-        super().setUp()
-        self.login_as_root()
-
     def test_portals(self):
+        self.login_as_standard(admin_4_apps=['creme_core'])
+
         response = self.assertGET200(
             reverse('creme_config__app_portal', args=('creme_core',))
         )
         self.assertTemplateUsed(response, 'creme_config/generics/app-portal.html')
 
-        self.assertGET404(
+        # self.assertGET404(
+        self.assertGET403(
             reverse('creme_config__app_portal', args=('unexistingapp',))
         )
 
@@ -84,18 +83,33 @@ class GenericPortalsTestCase(views_base.BrickTestCaseMixin, CremeTestCase):
             reverse('creme_config__model_portal', args=('creme_core', 'unexistingmodel'))
         )
 
-        if apps.is_installed('creme.persons'):
-            self.assertGET200(
-                reverse('creme_config__app_portal', args=('persons',))
-            )
-            self.assertGET200(
-                reverse('creme_config__model_portal', args=('persons', 'civility'))
-            )
-            self.assertGET404(
-                reverse('creme_config__model_portal', args=('persons', 'unexistingmodel'))
-            )
+    @skipIfNotInstalled('creme.persons')
+    def test_portals__app_perm(self):
+        self.login_as_standard(admin_4_apps=['persons'])
+
+        self.assertGET200(
+            reverse('creme_config__app_portal', args=('persons',))
+        )
+        self.assertGET200(
+            reverse('creme_config__model_portal', args=('persons', 'civility'))
+        )
+        self.assertGET404(
+            reverse('creme_config__model_portal', args=('persons', 'unexistingmodel'))
+        )
+
+    def test_portals__forbidden(self):
+        self.login_as_standard()
+
+        self.assertGET403(
+            reverse('creme_config__app_portal', args=('creme_core',))
+        )
+        self.assertGET403(
+            reverse('creme_config__model_portal', args=('creme_core', 'fake_civility'))
+        )
 
     def test_reload_model_brick(self):
+        self.login_as_standard(admin_4_apps=['creme_core'])
+
         response = self.assertGET200(
             reverse(
                 'creme_config__reload_model_brick',
@@ -114,6 +128,8 @@ class GenericPortalsTestCase(views_base.BrickTestCaseMixin, CremeTestCase):
         self.get_brick_node(self.get_html_tree(result[1]), brick_id)
 
     def test_reload_app_bricks(self):
+        self.login_as_standard(admin_4_apps=['creme_core'])
+
         url = reverse('creme_config__reload_app_bricks', args=('creme_core',))
         self.assertGET404(url)
         self.assertGET404(url, data={'brick_id': PropertyTypesBrick.id})
@@ -131,6 +147,8 @@ class GenericPortalsTestCase(views_base.BrickTestCaseMixin, CremeTestCase):
         self.get_brick_node(self.get_html_tree(result[1]), brick_id)
 
     def test_reload_app_bricks__custom_brick(self):
+        self.login_as_root()
+
         response = self.assertGET200(
             reverse('creme_config__reload_app_bricks', args=('creme_core',)),
             data={'brick_id': FakeAppPortalBrick.id},
@@ -148,10 +166,6 @@ class GenericPortalsTestCase(views_base.BrickTestCaseMixin, CremeTestCase):
 
 
 class GenericCreationTestCase(CremeTestCase):
-    def setUp(self):
-        super().setUp()
-        self.login_as_root()
-
     def assertWidgetResponse(self, response, instance):
         self.assertDictEqual(
             {
@@ -162,6 +176,7 @@ class GenericCreationTestCase(CremeTestCase):
         )
 
     def test_simple(self):
+        self.login_as_standard(admin_4_apps=['creme_core'])
         count = FakeCivility.objects.count()
 
         url = reverse('creme_config__create_instance', args=('creme_core', 'fake_civility'))
@@ -187,7 +202,14 @@ class GenericCreationTestCase(CremeTestCase):
         self.assertDatetimesAlmostEqual(civility.modified, now_value)
         self.assertIsNone(civility.disabled)
 
+    def test_forbidden(self):
+        self.login_as_standard()  # admin_4_apps=['creme_core']
+        self.assertGET403(reverse(
+            'creme_config__create_instance', args=('creme_core', 'fake_civility')
+        ))
+
     def test_order(self):
+        self.login_as_root()
         count = FakeSector.objects.count()
 
         url = reverse('creme_config__create_instance', args=('creme_core', 'fake_sector'))
@@ -211,6 +233,7 @@ class GenericCreationTestCase(CremeTestCase):
         """Disabled creation
         (see creme.creme_core.apps.CremeCoreConfig.register_creme_config()).
         """
+        self.login_as_root()
         self.assertGET409(
             reverse(
                 'creme_config__create_instance',
@@ -222,6 +245,7 @@ class GenericCreationTestCase(CremeTestCase):
         """Not vanilla-URL
         (see creme.creme_core.apps.CremeCoreConfig.register_creme_config()).
         """
+        self.login_as_root()
         self.assertGET409(
             reverse(
                 'creme_config__create_instance',
@@ -230,6 +254,7 @@ class GenericCreationTestCase(CremeTestCase):
         )
 
     def test_from_widget(self):
+        self.login_as_standard(admin_4_apps=['creme_core'])
         count = FakeCivility.objects.count()
 
         url = reverse(
@@ -254,7 +279,15 @@ class GenericCreationTestCase(CremeTestCase):
         self.assertEqual(shortcut, civility.shortcut)
         self.assertWidgetResponse(response2, civility)
 
+    def test_from_widget__forbidden(self):
+        self.login_as_standard()  # admin_4_apps=['creme_core']
+        self.assertGET403(reverse(
+            'creme_config__create_instance_from_widget',
+            args=('creme_core', 'fake_civility'),
+        ))
+
     def test_from_widget__order(self):
+        self.login_as_root()
         count = FakeSector.objects.count()
 
         url = reverse(
@@ -285,7 +318,7 @@ class GenericCreationTestCase(CremeTestCase):
 
 class GenericEditionTestCase(CremeTestCase):
     def test_simple(self):
-        self.login_as_root()
+        self.login_as_standard(admin_4_apps=['creme_core'])
 
         title = 'herr'
         shortcut = 'H.'
@@ -315,6 +348,14 @@ class GenericEditionTestCase(CremeTestCase):
         self.assertEqual(shortcut, civ.shortcut)
         self.assertEqual(old_date, civ.created)
         self.assertDatetimesAlmostEqual(civ.modified, now())
+
+    def test_forbidden(self):
+        self.login_as_standard()  # admin_4_apps=['creme_core']
+        civ = FakeCivility.objects.create(title='herr', shortcut='H.')
+        self.assertGET403(reverse(
+            'creme_config__edit_instance',
+            args=('creme_core', 'fake_civility', civ.id,),
+        ))
 
     def test_order_no_changed(self):
         self.login_as_root()
@@ -396,7 +437,7 @@ class GenericEditionTestCase(CremeTestCase):
 
 class GenericDisablingTestCase(CremeTestCase):
     def test_on(self):
-        self.login_as_root()
+        self.login_as_standard(admin_4_apps=['creme_core'])
 
         pos = FakePosition.objects.create(title='Kunoichi')
         self.assertIsNone(pos.disabled)
@@ -426,6 +467,17 @@ class GenericDisablingTestCase(CremeTestCase):
                 args=('creme_core', 'fake_position', self.UNUSED_PK),
             ),
             data=data,
+        )
+
+    def test_on__forbidden(self):
+        self.login_as_standard()  # admin_4_apps=['creme_core']
+        pos = FakePosition.objects.create(title='Kunoichi')
+        self.assertPOST403(
+            reverse(
+                'creme_config__disable_instance',
+                args=('creme_core', 'fake_position', pos.pk),
+            ),
+            data={'action': 'disable'},
         )
 
     def test_off(self):
@@ -536,15 +588,6 @@ class GenericDisablingTestCase(CremeTestCase):
 
 
 class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.user = cls.get_root_user()
-
-    def setUp(self):
-        super().setUp()
-        self.login_as_root()
-
     def assertReplacersEqual(self, expected, dcom):
         # NB: works well on for FixedValueReplacer ??
         self.assertListEqual(
@@ -568,6 +611,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_set_null(self):
         """on_delete=SET_NULL."""
+        user = self.login_as_standard(admin_4_apps=['creme_core'])
         self.assertIsNone(DeletionCommand.objects.first())
 
         pos2del = FakePosition.objects.create(title='Kunoichi')
@@ -602,7 +646,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
         # One related entity ---
-        create_contact = partial(FakeContact.objects.create, user=self.user, position=pos2del)
+        create_contact = partial(FakeContact.objects.create, user=user, position=pos2del)
         contact1 = create_contact(last_name='Hattori', first_name='Tomoe')
 
         get_response2 = self.assertGET200(url)
@@ -658,7 +702,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
         job = dcom.job
         self.assertEqual(deletor_type.id, job.type_id)
-        self.assertEqual(self.user, job.user)
+        self.assertEqual(user, job.user)
         self.assertListEqual(
             [
                 _('Deleting «{object}» ({model})').format(
@@ -677,14 +721,21 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         self.assertIsNone(self.refresh(contact1).position)
         self.assertIsNone(self.refresh(contact2).position)
 
+    def test_set_null__forbidden(self):
+        self.login_as_standard()  # admin_4_apps=['creme_core']
+
+        pos2del = FakePosition.objects.create(title='Kunoichi')
+        self.assertGET403(self._build_url(pos2del))
+
     def test_replace_null(self):
         """on_delete=CREME_REPLACE_NULL."""
+        user = self.login_as_root_and_get()
         self.assertIsNone(DeletionCommand.objects.first())
 
         civ1    = FakeCivility.objects.first()
         civ2del = FakeCivility.objects.create(title='Kun')
         contact = FakeContact.objects.create(
-            user=self.user, civility=civ2del,
+            user=user, civility=civ2del,
             last_name='Hattori', first_name='Hanzo',
         )
 
@@ -725,7 +776,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
         job = dcom.job
         self.assertEqual(deletor_type.id, job.type_id)
-        self.assertEqual(self.user, job.user)
+        self.assertEqual(user, job.user)
 
         deletor_type.execute(job)
         self.assertDoesNotExist(civ2del)
@@ -736,6 +787,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_not_custom(self):
         """Not custom instance."""
+        self.login_as_root()
         sector = FakeSector.objects.create(title='Music', is_custom=False)
         url = self._build_url(sector)
         self.assertGET409(url)
@@ -744,6 +796,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_replace(self):
         """Several fields + replacement + limit_choices + on_delete=CREME_REPLACE."""
+        user = self.login_as_root_and_get()
         create_sector = FakeSector.objects.create
         sector1 = create_sector(title='Bo')
         sector2 = create_sector(title='Blade')
@@ -751,11 +804,11 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         sector4 = create_sector(title='[INVALID]')  # Should not be proposed for Contacts
         sector2del = create_sector(title='Gun')
 
-        create_contact = partial(FakeContact.objects.create, user=self.user, last_name='Turtle')
+        create_contact = partial(FakeContact.objects.create, user=user, last_name='Turtle')
         contact1 = create_contact(first_name='Donatello', sector=sector1)
         contact2 = create_contact(first_name='Leonardo',  sector=sector2del)
 
-        create_orga = partial(FakeOrganisation.objects.create, user=self.user)
+        create_orga = partial(FakeOrganisation.objects.create, user=user)
         orga1 = create_orga(name='Turtles',   sector=sector1)
         orga2 = create_orga(name='Foot clan', sector=sector2del)
 
@@ -809,11 +862,12 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_cascade(self):
         """on_delete=CASCADE."""
+        user = self.login_as_root_and_get()
         create_prod_type = FakeProductType.objects.create
         prodtype1    = create_prod_type(name='Weapon')
         prodtype2del = create_prod_type(name='Duplicated weapon')
 
-        create_product = partial(FakeProduct.objects.create, user=self.user)
+        create_product = partial(FakeProduct.objects.create, user=user)
         prod1 = create_product(name='Katana', type=prodtype1)
 
         url = self._build_url(prodtype2del)
@@ -854,7 +908,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
         # Several entities will be deleted ---
-        prod3 = create_product(name='Screw driver', type=prodtype2del)
+        prod3 = create_product(name='Screwdriver', type=prodtype2del)
         response = self.assertGET200(url)
         self.assertEqual(
             ngettext(
@@ -885,6 +939,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_protect__no_related(self):
         """on_delete=PROTECT + no related entity."""
+        user = self.login_as_root_and_get()
         self.assertIs(
             FakeActivity._meta.get_field('type').remote_field.on_delete,
             PROTECT
@@ -893,7 +948,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         atype = FakeActivityType.objects.first()
         atype2del = FakeActivityType.objects.create(name='Show')
 
-        FakeActivity.objects.create(user=self.user, title='Comiket', type=atype)
+        FakeActivity.objects.create(user=user, title='Comiket', type=atype)
 
         url = self._build_url(atype2del)
         response = self.assertGET200(url)
@@ -921,12 +976,13 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_protect__related(self):
         """on_delete=PROTECT + related entity."""
+        user = self.login_as_root_and_get()
         atype = FakeActivityType.objects.create(name='Show')
         url = self._build_url(atype)
         fname = 'replace_creme_core__fakeactivity_type'
 
         # One related entity ---
-        FakeActivity.objects.create(user=self.user, title='Comiket', type=atype)
+        FakeActivity.objects.create(user=user, title='Comiket', type=atype)
 
         response = self.assertGET200(url)
         with self.assertNoException():
@@ -950,7 +1006,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
         # Two related entities ---
-        FakeActivity.objects.create(user=self.user, title='Comicon', type=atype)
+        FakeActivity.objects.create(user=user, title='Comicon', type=atype)
 
         response = self.assertGET200(url)
         self.assertEqual(
@@ -976,6 +1032,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_set_default(self):
         """on_delete=SET_DEFAULT."""
+        user = self.login_as_root_and_get()
         default_status = FakeTicketStatus.objects.get(id=1)
         status2del = FakeTicketStatus.objects.create(name='Duplicated')
         url = self._build_url(status2del)
@@ -996,7 +1053,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
         # One related entity ---
-        create_ticket = partial(FakeTicket.objects.create, user=self.user)
+        create_ticket = partial(FakeTicket.objects.create, user=user)
         ticket1 = create_ticket(title='Bug #1', status=status2del)
 
         response = self.assertGET200(url)
@@ -1060,6 +1117,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_set(self):
         """on_delete=SET."""
+        user = self.login_as_root_and_get()
         prio2del = FakeTicketPriority.objects.create(name='Not so important')
         url = self._build_url(prio2del)
         fname = 'replace_creme_core__faketicket_priority'
@@ -1079,7 +1137,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
         # One related entity ----
-        create_ticket = partial(FakeTicket.objects.create, user=self.user)
+        create_ticket = partial(FakeTicket.objects.create, user=user)
         ticket1 = create_ticket(title='Bug #1', priority=prio2del)
 
         response = self.assertGET200(url)
@@ -1148,6 +1206,8 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         """Deleted model gets a M2M field (bugfix).
         + no 'disabled' field.
         """
+        self.login_as_root()
+
         create_skill = FakeSkill.objects.create
         skill1 = create_skill(name='Python')
         skill2 = create_skill(name='Algorithm')
@@ -1176,6 +1236,8 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_already_disabled(self):
         """'Disabled' is not overridden."""
+        self.login_as_root()
+
         disabled = now() - timedelta(days=3)
         pos2del = FakePosition.objects.create(title='Kunoichi', disabled=disabled)
 
@@ -1185,7 +1247,8 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         self.assertDatetimesAlmostEqual(disabled, pos2del.disabled)
 
     def test_m2m__no_replace(self):
-        folder = FakeFolder.objects.create(user=self.user, title='Pictures')
+        user = self.login_as_root_and_get()
+        folder = FakeFolder.objects.create(user=user, title='Pictures')
 
         create_cat = FakeDocumentCategory.objects.create
         cat1    = create_cat(name='Pictures')
@@ -1194,7 +1257,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         cat2del = create_cat(name='Pix')
 
         doc = FakeDocument.objects.create(
-            user=self.user, title='Pix1', linked_folder=folder,
+            user=user, title='Pix1', linked_folder=folder,
         )
         doc.categories.set([cat2del, cat3])
 
@@ -1237,14 +1300,15 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         self.assertListEqual([cat3], [*doc.categories.all()])
 
     def test_m2m__replace(self):
-        folder = FakeFolder.objects.create(user=self.user, title='Pictures')
+        user = self.login_as_root_and_get()
+        folder = FakeFolder.objects.create(user=user, title='Pictures')
 
         create_cat = FakeDocumentCategory.objects.create
         cat1    = create_cat(name='Pictures')
         cat2    = create_cat(name='Music')
         cat2del = create_cat(name='Pix')
 
-        create_doc = partial(FakeDocument.objects.create, user=self.user, linked_folder=folder)
+        create_doc = partial(FakeDocument.objects.create, user=user, linked_folder=folder)
         doc1 = create_doc(title='Summer pix')
         doc1.categories.set([cat2del, cat2])
 
@@ -1267,7 +1331,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
         job = dcom.job
         self.assertEqual(deletor_type.id, job.type_id)
-        self.assertEqual(self.user, job.user)
+        self.assertEqual(user, job.user)
 
         deletor_type.execute(job)
         self.assertDoesNotExist(cat2del)
@@ -1275,6 +1339,8 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         self.assertListEqual([cat1], [*doc2.categories.all()])
 
     def test_m2m__not_blank(self):
+        self.login_as_root()
+
         create_ing = FakeIngredient.objects.create
         ing1    = create_ing(name='Courgette')
         ing2    = create_ing(name='Onion')
@@ -1295,6 +1361,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_related(self):
         """ForeignKey(..., related_name='+', ...) => use the field anyway."""
+        self.login_as_root()
         self.assertIsNone(DeletionCommand.objects.first())
 
         lform     = FakeLegalForm.objects.create(title='Ninja clan[OK]')
@@ -1320,6 +1387,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__set_null(self):
         """on_delete=SET_NULL."""
+        self.login_as_root()
         self.assertIs(
             FakeContact._meta.get_field('position').remote_field.on_delete,
             SET_NULL,
@@ -1367,6 +1435,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__set(self):
         """on_delete=SET."""
+        self.login_as_root()
         FieldsConfig.objects.create(
             content_type=FakeTicket,
             descriptions=[('priority', {FieldsConfig.HIDDEN: True})],
@@ -1391,6 +1460,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__set_default(self):
         """on_delete=SET_DEFAULT."""
+        self.login_as_root()
         FieldsConfig.objects.create(
             content_type=FakeTicket,
             descriptions=[('status', {FieldsConfig.HIDDEN: True})],
@@ -1418,6 +1488,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__cascade(self):
         """on_delete=CASCADE."""
+        user = self.login_as_root_and_get()
         FieldsConfig.objects.create(
             content_type=FakeProduct,
             descriptions=[('type', {FieldsConfig.HIDDEN: True})],
@@ -1434,7 +1505,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         self.assertNotIn(fname, self.get_form_or_fail(response).fields)
 
         # One related entity ---
-        FakeProduct.objects.create(user=self.user, name='Shovel', type=prodtype2del)
+        FakeProduct.objects.create(user=user, name='Shovel', type=prodtype2del)
         response = self.assertGET200(url)
 
         with self.assertNoException():
@@ -1461,6 +1532,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__protect__no_related(self):
         """on_delete=PROTECT + no related entity."""
+        self.login_as_root()
         FieldsConfig.objects.create(
             content_type=FakeActivity,
             descriptions=[('type', {FieldsConfig.HIDDEN: True})],
@@ -1485,6 +1557,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__protect__related(self):
         """on_delete=PROTECT + related entity."""
+        user = self.login_as_root_and_get()
         FieldsConfig.objects.create(
             content_type=FakeActivity,
             descriptions=[('type', {FieldsConfig.HIDDEN: True})],
@@ -1494,7 +1567,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         url = self._build_url(atype2del)
         fname = 'replace_creme_core__fakeactivity_type'
 
-        FakeActivity.objects.create(user=self.user, title='Comiket', type=atype2del)
+        FakeActivity.objects.create(user=user, title='Comiket', type=atype2del)
 
         # GET ---
         response1 = self.assertGET200(url)
@@ -1526,6 +1599,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__replace_null(self):
         """on_delete=CREME_REPLACE_NULL."""
+        user = self.login_as_root_and_get()
         FieldsConfig.objects.create(
             content_type=FakeContact,
             descriptions=[('civility', {FieldsConfig.HIDDEN: True})],
@@ -1533,7 +1607,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
         civ2del = FakeCivility.objects.create(title='Kun')
         FakeContact.objects.create(
-            user=self.user, civility=civ2del,
+            user=user, civility=civ2del,
             last_name='Hattori', first_name='Hanzo',
         )
 
@@ -1558,6 +1632,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__replace__no_related(self):
         """on_delete=CREME_REPLACE + no related entity."""
+        self.login_as_root()
         FieldsConfig.objects.create(
             content_type=FakeOrganisation,
             descriptions=[('sector', {FieldsConfig.HIDDEN: True})],
@@ -1591,6 +1666,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_hidden_fields__replace__related(self):
         """on_delete=CREME_REPLACE + some related entity."""
+        user = self.login_as_root_and_get()
         FieldsConfig.objects.create(
             content_type=FakeOrganisation,
             descriptions=[('sector', {FieldsConfig.HIDDEN: True})],
@@ -1600,7 +1676,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         sector1    = create_sector(title='Bo')
         sector2del = create_sector(title='Gun')
 
-        FakeOrganisation.objects.create(user=self.user, name='Turtles', sector=sector2del)
+        FakeOrganisation.objects.create(user=user, name='Turtles', sector=sector2del)
 
         url = self._build_url(sector2del)
 
@@ -1643,16 +1719,17 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
     def test_hidden_m2m(self):
+        user = self.login_as_root_and_get()
         FieldsConfig.objects.create(
             content_type=FakeDocument,
             descriptions=[('categories', {FieldsConfig.HIDDEN: True})],
         )
 
-        folder = FakeFolder.objects.create(user=self.user, title='Pictures')
+        folder = FakeFolder.objects.create(user=user, title='Pictures')
         cat2del = FakeDocumentCategory.objects.create(name='Pix')
 
         doc = FakeDocument.objects.create(
-            user=self.user, title='Pix1', linked_folder=folder,
+            user=user, title='Pix1', linked_folder=folder,
         )
         doc.categories.set([cat2del])
 
@@ -1678,6 +1755,8 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         self.assertFalse(doc.categories.all())
 
     def test_efilter_conditions__replace(self):
+        self.login_as_root()
+
         create_sector = FakeSector.objects.create
         sector1 = create_sector(title='Bo')
         # sector2 = create_sector(title='Blade')
@@ -1802,6 +1881,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
 
     def test_efilter_conditions__set_null(self):
         """NULL => value is removed from conditions."""
+        self.login_as_root()
         self.assertIs(
             FakeContact._meta.get_field('position').remote_field.on_delete,
             SET_NULL,
@@ -1855,9 +1935,10 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         # )
 
     def test_uniqueness(self):
+        user = self.login_as_root_and_get()
         self.assertFalse(DeletionCommand.objects.first())
 
-        job = Job.objects.create(type_id=deletor_type.id, user=self.user)
+        job = Job.objects.create(type_id=deletor_type.id, user=user)
         self.assertEqual(Job.STATUS_WAIT, job.status)
 
         pos2del1 = FakePosition.objects.create(title='Kunoichi')
@@ -1890,6 +1971,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         self.assertDoesNotExist(dcom)
 
     def test_blocking_soft_ref__credential_filter__no_filter(self):
+        self.login_as_root()
         sector_to_del = FakeSector.objects.create(title='Visual arts')
         other_sector = FakeSector.objects.create(title='Music')
 
@@ -1944,6 +2026,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         # self.assertGET200(self._build_url(sector_to_del))
 
     def test_blocking_soft_ref__credential_filter__one_filter(self):
+        self.login_as_root()
         sector = FakeSector.objects.create(title='Music')
         efilter = EntityFilter.objects.create(
             id='creme_config-tests_blocked_deletion',
@@ -1982,6 +2065,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
     def test_blocking_soft_ref__credential_filter__two_filters(self):
+        self.login_as_root()
         sector = FakeSector.objects.create(title='Comics')
 
         def create_filter(name):
@@ -2026,6 +2110,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
     def test_blocking_soft_ref__workflow__none(self):
+        self.login_as_root()
         create_sector = FakeSector.objects.create
         sector_to_del = create_sector(title='Music')
         other_sector = create_sector(title='Music')
@@ -2057,6 +2142,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         self.assertGET200(self._build_url(sector_to_del))
 
     def test_blocking_soft_ref__workflow__one_workflow(self):
+        self.login_as_root()
         sector = FakeSector.objects.create(title='Music')
         wf = Workflow.objects.create(
             title='My blocking WF',
@@ -2094,6 +2180,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         )
 
     def test_blocking_soft_ref__workflow__two_workflows(self):
+        self.login_as_root()
         sector = FakeSector.objects.create(title='Music')
 
         def create_workflow(title):
@@ -2139,6 +2226,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         """Deletion disabled
         (see creme.creme_core.apps.CremeCoreConfig.register_creme_config()).
         """
+        self.login_as_root()
         folder_cat = FakeFolderCategory.objects.create(name='PDFs')
         self.assertGET409(self._build_url(folder_cat))
 
@@ -2146,6 +2234,7 @@ class GenericDeletionTestCase(views_base.DeletionTestCaseMixin, CremeTestCase):
         """Not vanilla-URL
         (see creme.creme_core.apps.CremeCoreConfig.register_creme_config()).
         """
+        self.login_as_root()
         img_cat = FakeImageCategory.objects.first()
         self.assertGET409(self._build_url(img_cat))
 
@@ -2260,7 +2349,7 @@ class GenericReorderingTestCase(CremeTestCase):
         ]),
     ])
     def test_reorder(self, target_order, next_order, expected):
-        self.login_as_root()
+        self.login_as_standard(admin_4_apps=['creme_core'])
         FakeSector.objects.all().delete()
 
         create_sector = FakeSector.objects.create
@@ -2283,4 +2372,20 @@ class GenericReorderingTestCase(CremeTestCase):
         self.assertListEqual(
             expected,
             [*FakeSector.objects.order_by('order').values_list('order', 'title')],
+        )
+
+    def test_forbidden(self):
+        self.login_as_standard()  # admin_4_apps=['creme_core']
+        FakeSector.objects.all().delete()
+
+        create_sector = FakeSector.objects.create
+        s1 = create_sector(title='Music', order=1)
+        create_sector(title='Movie', order=2)
+
+        self.assertPOST403(
+            reverse(
+                'creme_config__reorder_instance',
+                args=('creme_core', 'fake_sector', s1.id),
+            ),
+            data={'target': 2},
         )
