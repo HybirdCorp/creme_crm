@@ -155,11 +155,15 @@ class UserRole(models.Model):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self._allowed_apps: set[str] | None = None
-        self._extended_allowed_apps: set[str] | None = None
+        # self._allowed_apps: set[str] | None = None
+        self._allowed_apps: frozenset[str] | None = None
+        # self._extended_allowed_apps: set[str] | None = None
+        self._extended_allowed_apps: frozenset[str] | None = None
 
-        self._admin_4_apps: set[str] | None = None
-        self._extended_admin_4_apps: set[str] | None = None
+        # self._admin_4_apps: set[str] | None = None
+        self._admin_4_apps: frozenset[str] | None = None
+        # self._extended_admin_4_apps: set[str] | None = None
+        self._extended_admin_4_apps: frozenset[str] | None = None
 
         self._special_perms: dict[str, SpecialPermission] | None = None
 
@@ -181,38 +185,51 @@ class UserRole(models.Model):
         return reverse('creme_core__role', args=(self.id,))
 
     @property
-    def admin_4_apps(self) -> set[str]:
+    # def admin_4_apps(self) -> set[str]:
+    def admin_4_apps(self) -> frozenset[str]:
         if self._admin_4_apps is None:
-            self._admin_4_apps = {
+            # self._admin_4_apps = {
+            #     app_name
+            #     for app_name in self.raw_admin_4_apps.split('\n')
+            #     if app_name
+            # }
+            self._admin_4_apps = frozenset(
                 app_name
                 for app_name in self.raw_admin_4_apps.split('\n')
                 if app_name
-            }
+            )
 
         return self._admin_4_apps
 
     @admin_4_apps.setter
     def admin_4_apps(self, apps: Iterable[str]) -> None:
         """@param apps: App labels (strings)."""
-        self._admin_4_apps = {*apps}
+        # self._admin_4_apps = {*apps}
+        self._admin_4_apps = frozenset(apps)
         self.raw_admin_4_apps = '\n'.join(self._admin_4_apps)
 
     @property
-    def allowed_apps(self) -> set[str]:
+    # def allowed_apps(self) -> set[str]:
+    def allowed_apps(self) -> frozenset[str]:
         if self._allowed_apps is None:
-            self._allowed_apps = {
+            # self._allowed_apps = {
+            #     app_name
+            #     for app_name in self.raw_allowed_apps.split('\n')
+            #     if app_name
+            # }
+            self._allowed_apps = frozenset(
                 app_name
                 for app_name in self.raw_allowed_apps.split('\n')
                 if app_name
-            }
+            )
 
-        # TODO: FrozenSet to avoid modifications ?
         return self._allowed_apps
 
     @allowed_apps.setter
     def allowed_apps(self, apps: Iterable[str]) -> None:
         """@param apps: App labels (strings)."""
-        self._allowed_apps = {*apps}
+        # self._allowed_apps = {*apps}
+        self._allowed_apps = frozenset(apps)
         self.raw_allowed_apps = '\n'.join(self._allowed_apps)
 
     @property
@@ -224,7 +241,7 @@ class UserRole(models.Model):
                 if perm_id and (perm := special_perm_registry.get_permission(perm_id))
             }
 
-        return self._special_perms
+        return self._special_perms  # TODO: frozendict? copy? other api?
 
     @special_permissions.setter
     def special_permissions(self, perms: Iterable[SpecialPermission]) -> None:
@@ -232,20 +249,24 @@ class UserRole(models.Model):
         self.raw_special_perms = '\n'.join(self._special_perms.keys())
 
     @staticmethod
-    def _build_extended_apps(apps: Iterable[str]) -> set[str]:
+    # def _build_extended_apps(apps: Iterable[str]) -> set[str]:
+    def _build_extended_apps(apps: Iterable[str]) -> frozenset[str]:
         from ..apps import extended_app_configs
 
-        return {app_config.label for app_config in extended_app_configs(apps)}
+        # return {app_config.label for app_config in extended_app_configs(apps)}
+        return frozenset(app_config.label for app_config in extended_app_configs(apps))
 
     @property
-    def extended_admin_4_apps(self) -> set[str]:
+    # def extended_admin_4_apps(self) -> set[str]:
+    def extended_admin_4_apps(self) -> frozenset[str]:
         if self._extended_admin_4_apps is None:
             self._extended_admin_4_apps = self._build_extended_apps(self.admin_4_apps)
 
         return self._extended_admin_4_apps
 
     @property
-    def extended_allowed_apps(self) -> set[str]:
+    # def extended_allowed_apps(self) -> set[str]:
+    def extended_allowed_apps(self) -> frozenset[str]:
         if self._extended_allowed_apps is None:
             self._extended_allowed_apps = self._build_extended_apps(self.allowed_apps)
 
