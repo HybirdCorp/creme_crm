@@ -21,14 +21,16 @@ from collections.abc import Sequence
 # from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Model, QuerySet
 from django.db.transaction import atomic
+# from django.views.generic import View
 from django.http import Http404, HttpResponse
-from django.views.generic import View
 
 from creme.creme_core.core.exceptions import ConflictError
 from creme.creme_core.utils import get_from_POST_or_404
+from creme.creme_core.views.generic import CheckedView
 
 
-class ReorderInstances(View):
+# class ReorderInstances(View):
+class ReorderInstances(CheckedView):
     """Base view to re-order an instance among other instances.
     The model must have an ordering integer field.
 

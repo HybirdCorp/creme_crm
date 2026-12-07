@@ -27,7 +27,7 @@ from django.utils.translation import gettext_lazy as _
 from creme.creme_core.core.exceptions import ConflictError
 from creme.creme_core.utils import get_from_POST_or_404
 from creme.creme_core.views import generic
-from creme.creme_core.views.generic.base import PermissionsMixin
+# from creme.creme_core.views.generic.base import PermissionsMixin
 from creme.creme_core.views.generic.order import ReorderInstances
 
 from .. import custom_forms, get_report_model
@@ -117,26 +117,25 @@ class FieldsEdition(generic.EntityEditionPopup):
     title = _('Edit columns of «{object}»')
 
 
-# class MoveField(ReorderInstances):  # TODO: when inherit from CheckedView
-class MoveField(PermissionsMixin, ReorderInstances):
+# class MoveField(PermissionsMixin, ReorderInstances):
+class MoveField(ReorderInstances):
+    permissions = 'reports'
     pk_url_kwarg = 'field_id'
     report_id_url_kwarg = 'report_id'
     use_select_for_update = False  # We use our own select_for_update()
 
-    # TODO: remove when inherit from CheckedView
-    def dispatch(self, request, *args, **kwargs):
-        user = request.user
-
-        if not user.is_authenticated:
-            return self.handle_not_logged()
-
-        self.check_view_permissions(user=user)
-
-        return super().dispatch(request, *args, **kwargs)
+    # def dispatch(self, request, *args, **kwargs):
+    #     user = request.user
+    #
+    #     if not user.is_authenticated:
+    #         return self.handle_not_logged()
+    #
+    #     self.check_view_permissions(user=user)
+    #
+    #     return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        # TODO: class-attr when inherit from CheckedView
-        self.request.user.has_perm_to_access_or_die('reports')
+        # self.request.user.has_perm_to_access_or_die('reports')
 
         report = get_object_or_404(
             Report.objects.select_for_update(),
