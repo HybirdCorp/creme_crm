@@ -243,6 +243,7 @@
               just becomes invalid ; it could break some unit test for examples (hint: use 'Queryset.delete()' to bypass the checking).
             - The model 'MinionModel' gets a new field : 'disabled' (a nullable datetime field).
               So you have to generate the corresponding migration files for your apps defining child models.
+            - In 'CremeUser', the getters '*allowed_apps()' & '*admin_4_apps()' now return frozensets instead of sets.
         # In 'creme_core.forms' :
             - The method 'fields.JSONField.from_python()' has been removed; the classical Django method
               'prepare_value()' has been implemented instead, & is used in child fields & related widgets.
