@@ -1106,7 +1106,36 @@ class LinesReorderingTestCase(_BillingTestCase):
             data=data,
         )
 
-    def test_invalid_perms(self):
+    def test_forbidden__app_perms(self):
+        user = self.login_as_standard(
+            # allowed_apps=['persons', 'billing'],
+            allowed_apps=['persons'],
+        )
+        self.add_credentials(user.role, own='*')
+
+        create_orga = partial(Organisation.objects.create, user=user)
+        source = create_orga(name='Source Orga')
+        target = create_orga(name='Target Orga')
+
+        invoice = Invoice.objects.create(
+            user=user, name='Inv0001', source=source, target=target,
+        )
+
+        line = ProductLine.objects.create(
+            user=user, related_document=invoice, vat_value=Vat.objects.default(),
+            unit_price=Decimal('10'), on_the_fly_item='Product A',
+        )
+        response = self.client.post(
+            self._build_url(invoice=invoice, line=line), data={'target': 1},
+            headers={'X-Requested-With': 'XMLHttpRequest'},
+        )
+        self.assertContains(
+            response,
+            text=_('You are not allowed to access to the app: {}').format(_('Billing')),
+            status_code=403,
+        )
+
+    def test_forbidden__edition_perms(self):
         user = self.login_as_standard(
             allowed_apps=['persons', 'billing'],
             creatable_models=[Invoice, Organisation],
@@ -1120,8 +1149,14 @@ class LinesReorderingTestCase(_BillingTestCase):
             user=user, related_document=invoice, vat_value=Vat.objects.default(),
             unit_price=Decimal('10'), on_the_fly_item='Product A',
         )
-        self.assertPOST403(
+        response = self.client.post(
             self._build_url(invoice=invoice, line=line), data={'target': 1},
+            headers={'X-Requested-With': 'XMLHttpRequest'},
+        )
+        self.assertContains(
+            response,
+            text=_('You are not allowed to edit this entity: {}').format(invoice),
+            status_code=403,
         )
 
     def test_invalid_target(self):
