@@ -1,6 +1,6 @@
 ################################################################################
 #    Creme is a free/open-source Customer Relationship Management software
-#    Copyright (C) 2009-2025  Hybird
+#    Copyright (C) 2009-2026  Hybird
 #
 #    This program is free software: you can redistribute it and/or modify
 #    it under the terms of the GNU Affero General Public License as published by
@@ -37,7 +37,7 @@ from creme.creme_core.models import CremeEntity
 from creme.creme_core.utils.content_type import get_ctype_or_404
 from creme.creme_core.views import generic
 from creme.creme_core.views.decorators import workflow_engine
-from creme.creme_core.views.generic.base import EntityRelatedMixin
+# from creme.creme_core.views.generic.base import EntityRelatedMixin
 from creme.creme_core.views.generic.listview import SelectionMode
 
 from .. import constants
@@ -123,7 +123,12 @@ class AddingToCatalog(generic.RelatedToEntityFormPopup):
         return cls
 
 
-class ReorderLines(EntityRelatedMixin, ReorderInstances):
+# class ReorderLines(EntityRelatedMixin, ReorderInstances):
+class ReorderLines(generic.base.PermissionsMixin,
+                   generic.base.EntityRelatedMixin,
+                   ReorderInstances):
+    permissions = 'billing'
+
     entity_id_url_kwarg: str = 'document_id'
     entity_classes = BILLING_MODELS
 
@@ -132,6 +137,17 @@ class ReorderLines(EntityRelatedMixin, ReorderInstances):
     use_raw_update = True
 
     pk_url_kwarg: str = 'line_id'
+
+    # TODO: remove when inherit from CheckedView
+    def dispatch(self, request, *args, **kwargs):
+        user = request.user
+
+        if not user.is_authenticated:
+            return self.handle_not_logged()
+
+        self.check_view_permissions(user=user)
+
+        return super().dispatch(request, *args, **kwargs)
 
     def get_line_model(self):
         get_for_ct = ContentType.objects.get_for_model

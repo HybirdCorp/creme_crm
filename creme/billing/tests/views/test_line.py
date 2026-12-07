@@ -956,6 +956,13 @@ class MultiLinesSavingTestCase(base.BrickTestCaseMixin, _BillingTestCase):
 @skipIfCustomOrganisation
 @skipIfCustomInvoice
 class LinesReorderingTestCase(_BillingTestCase):
+    @staticmethod
+    def _build_url(invoice, line):
+        return reverse(
+            'billing__reorder_line',
+            args=(invoice.id, line.id),
+        )
+
     @parameterized.expand([
         ('Product 1', 3, [
             (1, 'Product 2'),
@@ -1011,7 +1018,8 @@ class LinesReorderingTestCase(_BillingTestCase):
             }
         }
 
-        url = reverse('billing__reorder_line', args=(invoice.pk, lines[target_name].pk))
+        # url = reverse('billing__reorder_line', args=(invoice.pk, lines[target_name].pk))
+        url = self._build_url(invoice, lines[target_name])
 
         with patch('creme.billing.models.Invoice.save') as fake_invoice_save:
             response = self.client.post(url, data={'target': next_order})
@@ -1054,7 +1062,36 @@ class LinesReorderingTestCase(_BillingTestCase):
             reverse('billing__reorder_line', args=(invoice.pk, 9999999)), data=data
         )
 
-    def test_invalid_perms(self):
+    def test_forbidden__app_perms(self):
+        user = self.login_as_standard(
+            # allowed_apps=['persons', 'billing'],
+            allowed_apps=['persons'],
+        )
+        self.add_credentials(user.role, own='*')
+
+        create_orga = partial(Organisation.objects.create, user=user)
+        source = create_orga(name='Source Orga')
+        target = create_orga(name='Target Orga')
+
+        invoice = Invoice.objects.create(
+            user=user, name='Inv0001', source=source, target=target,
+        )
+
+        line = ProductLine.objects.create(
+            user=user, related_document=invoice, vat_value=Vat.objects.default(),
+            unit_price=Decimal('10'), on_the_fly_item='Product A',
+        )
+        response = self.client.post(
+            self._build_url(invoice=invoice, line=line), data={'target': 1},
+            headers={'X-Requested-With': 'XMLHttpRequest'},
+        )
+        self.assertContains(
+            response,
+            text=_('You are not allowed to access to the app: {}').format(_('Billing')),
+            status_code=403,
+        )
+
+    def test_forbidden__edition_perms(self):
         user = self.login_as_standard(
             allowed_apps=['persons', 'billing'],
             creatable_models=[Invoice, Organisation]
@@ -1068,9 +1105,14 @@ class LinesReorderingTestCase(_BillingTestCase):
             user=user, related_document=invoice, vat_value=Vat.objects.default(),
             unit_price=Decimal('10'), on_the_fly_item='Product A'
         )
-
-        self.assertPOST403(
-            reverse('billing__reorder_line', args=(invoice.pk, line.pk)), data={'target': 1}
+        response = self.client.post(
+            self._build_url(invoice=invoice, line=line), data={'target': 1},
+            headers={'X-Requested-With': 'XMLHttpRequest'},
+        )
+        self.assertContains(
+            response,
+            text=_('You are not allowed to edit this entity: {}').format(invoice),
+            status_code=403,
         )
 
     def test_invalid_target(self):
