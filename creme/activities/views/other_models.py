@@ -153,10 +153,11 @@ class NarrowedActivitySubTypeCreation(ActivityTypeRelatedMixin,
 
 
 class ActivitySubTypeReordering(ReorderInstances):
+    permissions = 'activities.can_admin'
     pk_url_kwarg = 'subtype_id'
 
     def get_queryset(self):
-        self.request.user.has_perm_to_admin_or_die('activities')
+        # self.request.user.has_perm_to_admin_or_die('activities')
 
         sub_type = get_object_or_404(
             ActivitySubType, pk=self.kwargs[self.pk_url_kwarg],

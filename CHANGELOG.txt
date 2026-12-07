@@ -325,6 +325,8 @@
               A 'ValueError' is raised if the attribute is not set.
             - In 'bricks.BricksReloading', the attribute 'brick_render_method'
               has been removed ; define 'brick_tag' instead.
+            - The class 'generic.order.ReorderInstances' now inherits 'CheckedView';
+              so it'll break your own child classes if they inherit 'PermissionsMixin' for example.
             - The class-view 'SearchAndView' has moved from the module 'entity' to the module 'search'.
         # In 'creme_core.templatetags' :
             - In 'creme_core_tags', the tags {% get_cloning_info %} & {% get_deletion_info %}

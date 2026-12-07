@@ -1,6 +1,6 @@
 ################################################################################
 #    Creme is a free/open-source Customer Relationship Management software
-#    Copyright (C) 2021-2024  Hybird
+#    Copyright (C) 2021-2026  Hybird
 #
 #    This program is free software: you can redistribute it and/or modify
 #    it under the terms of the GNU Affero General Public License as published by
@@ -26,7 +26,7 @@ from creme.creme_core.gui.menu import ContainerEntry, menu_registry
 from creme.creme_core.http import CremeJsonResponse
 from creme.creme_core.models import MenuConfigItem
 from creme.creme_core.utils import get_from_POST_or_404
-from creme.creme_core.views.generic.base import PermissionsMixin
+# from creme.creme_core.views.generic.base import PermissionsMixin
 from creme.creme_core.views.generic.order import ReorderInstances
 
 from ..bricks import MenuBrick
@@ -147,20 +147,21 @@ class Level0Deletion(base.ConfigDeletion):
         item.delete()
 
 
-class Level0Reordering(PermissionsMixin, RoleRelatedMixin, ReorderInstances):
+# class Level0Reordering(PermissionsMixin, RoleRelatedMixin, ReorderInstances):
+class Level0Reordering(RoleRelatedMixin, ReorderInstances):
     permissions = 'creme_core.can_admin'
     model = MenuConfigItem
     pk_url_kwarg = 'item_id'
 
-    def dispatch(self, request, *args, **kwargs):
-        user = request.user
-
-        if not user.is_authenticated:
-            return self.handle_not_logged()
-
-        self.check_view_permissions(user=user)
-
-        return super().dispatch(request, *args, **kwargs)
+    # def dispatch(self, request, *args, **kwargs):
+    #     user = request.user
+    #
+    #     if not user.is_authenticated:
+    #         return self.handle_not_logged()
+    #
+    #     self.check_view_permissions(user=user)
+    #
+    #     return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
         role, superuser = self.get_role_info()

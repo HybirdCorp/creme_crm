@@ -124,9 +124,8 @@ class AddingToCatalog(generic.RelatedToEntityFormPopup):
         return cls
 
 
-# class ReorderLines(EntityRelatedMixin, ReorderInstances):
-class ReorderLines(generic.base.PermissionsMixin,
-                   generic.base.EntityRelatedMixin,
+# class ReorderLines(generic.base.PermissionsMixin,
+class ReorderLines(generic.base.EntityRelatedMixin,
                    ReorderInstances):
     permissions = 'billing'
 
@@ -140,16 +139,15 @@ class ReorderLines(generic.base.PermissionsMixin,
     line_ct_id_url_kwarg: str = 'line_ct_id'
     pk_url_kwarg: str = 'line_id'
 
-    # TODO: remove when inherit from CheckedView
-    def dispatch(self, request, *args, **kwargs):
-        user = request.user
-
-        if not user.is_authenticated:
-            return self.handle_not_logged()
-
-        self.check_view_permissions(user=user)
-
-        return super().dispatch(request, *args, **kwargs)
+    # def dispatch(self, request, *args, **kwargs):
+    #     user = request.user
+    #
+    #     if not user.is_authenticated:
+    #         return self.handle_not_logged()
+    #
+    #     self.check_view_permissions(user=user)
+    #
+    #     return super().dispatch(request, *args, **kwargs)
 
     def get_line_model(self):
         # get_for_ct = ContentType.objects.get_for_model
