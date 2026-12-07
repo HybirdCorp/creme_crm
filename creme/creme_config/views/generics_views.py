@@ -385,7 +385,19 @@ class DeletorEnd(generic.CheckedView):
         return HttpResponse()
 
 
-class Reorder(ModelConfMixin, ReorderInstances):
+# class Reorder(ModelConfMixin, ReorderInstances):
+class Reorder(generic.base.PermissionsMixin, ModelConfMixin, ReorderInstances):
+    # TODO: remove when inherit from CheckedView
+    def dispatch(self, request, *args, **kwargs):
+        user = request.user
+
+        if not user.is_authenticated:
+            return self.handle_not_logged()
+
+        self.check_view_permissions(user=user)
+
+        return super().dispatch(request, *args, **kwargs)
+
     def get_queryset(self):
         return self.get_model_conf().model._default_manager.all()
 
