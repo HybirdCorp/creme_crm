@@ -1,6 +1,6 @@
 /*******************************************************************************
  * Creme is a free/open-source Customer Relationship Management software
- * Copyright (C) 2022-2024 Hybird
+ * Copyright (C) 2022-2026 Hybird
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU Affero General Public License as published by the Free
@@ -788,7 +788,7 @@ creme.form.Select2 = creme.component.Component.sub({
              * Prevents memory leak fixed in 4.1.0-rc0
              * (see https://github.com/select2/select2/pull/5965)
              */
-            clearSelect2Data(this.element);
+            // clearSelect2Data(this.element);
 
             this.element.select2('destroy');
 
