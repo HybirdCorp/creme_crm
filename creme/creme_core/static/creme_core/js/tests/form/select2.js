@@ -77,17 +77,31 @@ QUnit.module("creme.form.Select2", new QUnitMixin(QUnitAjaxMixin,
     },
 
     afterEach: function() {
-        $('.select2-hidden-accessible').select2('destroy');
-        $('.select2-container').remove();
+        try {
+            $('.select2-hidden-accessible').select2('destroy');
+            $('.select2-container').remove();
+        } catch (e) {
+            console.trace(e);
+        }
     },
 
     createSelect: function(options) {
-        options = options || [];
+        options = Object.assign({
+            disabled: false,
+            multiple: false
+        }, options || {});
 
-        var select = $('<select></select>').appendTo(this.qunitFixture('field'));
+        var html = (
+            '<select${disabled}${multiple}></select>'
+        ).template({
+            disabled: options.disabled ? ' disabled' : '',
+            multiple: options.multiple ? ' multiple' : ''
+        });
+
+        var select = $(html).appendTo(this.qunitFixture('field'));
         var add = this.addSelectOption.bind(this);
 
-        options.forEach(function(option) {
+        (options.choices || []).forEach(function(option) {
             add(select, option);
         });
 
@@ -204,10 +218,12 @@ QUnit.test('creme.form.Select2 (empty)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2 (single)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 1, label: 'A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 1, label: 'A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select);
 
@@ -256,7 +272,9 @@ QUnit.parameterize('creme.form.Select2 (single, allowClear)', [
         ]
     ]
 ], function(params, expected, assert) {
-    var select = this.createSelect(params.choices);
+    var select = this.createSelect({
+        choices: params.choices
+    });
     var select2 = new creme.form.Select2(select, {
         allowClear: params.allowClear,
         placeholder: params.placeholder
@@ -308,12 +326,15 @@ QUnit.parametrize('creme.form.Select2 (single, group)', [
 });
 
 QUnit.test('creme.form.Select2 (multiple)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 1, label: 'A', selected: true}
-    ]);
+    var select = this.createSelect({
+        multiple: true,
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 1, label: 'A', selected: true}
+        ]
+    });
 
-    select.attr('multiple', '');
+    assert.equal(select.prop('multiple'), true);
     select.val([5, 1]);
 
     var select2 = new creme.form.Select2(select, {multiple: true});
@@ -332,12 +353,15 @@ QUnit.test('creme.form.Select2 (multiple)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2 (multiple, sortable)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 1, label: 'A', selected: true}
-    ]);
+    var select = this.createSelect({
+        multiple: true,
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 1, label: 'A', selected: true}
+        ]
+    });
 
-    select.attr('multiple', '');
+    assert.equal(select.prop('multiple'), true);
     select.val([5, 1]);
 
     var select2 = new creme.form.Select2(select, {multiple: true, sortable: true});
@@ -360,10 +384,12 @@ QUnit.parametrize('creme.form.Select2 (search + toggle create)', [
     ['Item E', false],
     ['Item', true]
 ], function(term, expected, assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'Item E'},
-        {value: 1, label: 'Item A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'Item E'},
+            {value: 1, label: 'Item A'}
+        ]
+    });
 
     var url = 'mock/create';
     select.attr('data-create-url', url);
@@ -392,10 +418,12 @@ QUnit.parametrize('creme.form.Select2 (search + toggle create)', [
 });
 
 QUnit.test('creme.form.Select2 (create popup, submit)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'Item E'},
-        {value: 1, label: 'Item A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'Item E'},
+            {value: 1, label: 'Item A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select, {
         createURL: 'mock/create'
@@ -569,10 +597,12 @@ QUnit.parametrize('creme.form.Select2 (create popup, submit, group)', [
 });
 
 QUnit.test('creme.form.Select2 (create popup, cancel)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'Item E'},
-        {value: 1, label: 'Item A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'Item E'},
+            {value: 1, label: 'Item A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select, {
         createURL: 'mock/create'
@@ -621,10 +651,12 @@ QUnit.test('creme.form.Select2 (create popup, cancel)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2 (create popup, submit, merge existing)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'Item E'},
-        {value: 1, label: 'Item A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'Item E'},
+            {value: 1, label: 'Item A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select, {
         createURL: 'mock/create'
@@ -672,10 +704,12 @@ QUnit.test('creme.form.Select2 (create popup, submit, merge existing)', function
 });
 
 QUnit.test('creme.form.Select2 (enum)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 8, label: 'A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 8, label: 'A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select, {
         enumURL: 'mock/enum',
@@ -730,10 +764,12 @@ QUnit.test('creme.form.Select2 (enum)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2 (enum, debounce)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 8, label: 'A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 8, label: 'A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select, {
         enumURL: 'mock/enum',
@@ -774,10 +810,12 @@ QUnit.test('creme.form.Select2 (enum, debounce)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2 (enum, pinned)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 8, label: 'Pinned', attrs: {'data-pinned': ''}}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 8, label: 'Pinned', attrs: {'data-pinned': ''}}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select, {
         enumURL: 'mock/enum',
@@ -810,7 +848,7 @@ QUnit.parametrize('creme.form.Select2 (enum + more)', [
     [4, false],
     [3, true]
 ], function(limit, expected, assert) {
-    var select = this.createSelect().appendTo(this.qunitFixture('field'));
+    var select = this.createSelect();
     var select2 = new creme.form.Select2(select, {  // eslint-disable-line no-unused-vars
         enumURL: 'mock/enum',
         enumDebounce: 0,
@@ -836,7 +874,7 @@ QUnit.parametrize('creme.form.Select2 (enum + more)', [
 });
 
 QUnit.test('creme.form.Select2 (enum + more + reload)', function(assert) {
-    var select = this.createSelect().appendTo(this.qunitFixture('field'));
+    var select = this.createSelect();
     var select2 = new creme.form.Select2(select, {  // eslint-disable-line no-unused-vars
         enumURL: 'mock/enum',
         enumDebounce: 0,
@@ -885,10 +923,12 @@ QUnit.test('creme.form.Select2 (enum + more + reload)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2.refresh', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 1, label: 'A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 1, label: 'A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select);
 
@@ -925,15 +965,17 @@ QUnit.test('creme.form.Select2.refresh', function(assert) {
 });
 
 QUnit.test('creme.form.Select2.refresh (group)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {
-            label: 'Group I',
-            options: [
-                {value: 1, label: 'A'}
-            ]
-        }
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {
+                label: 'Group I',
+                options: [
+                    {value: 1, label: 'A'}
+                ]
+            }
+        ]
+    });
 
     var select2 = new creme.form.Select2(select);
 
@@ -986,10 +1028,12 @@ QUnit.test('creme.form.Select2.refresh (group)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2.refresh (replace)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 1, label: 'A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 1, label: 'A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select);
 
@@ -1014,10 +1058,12 @@ QUnit.test('creme.form.Select2.refresh (replace)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2.destroy', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 1, label: 'A'}
-    ]);
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 1, label: 'A'}
+        ]
+    });
 
     var select2 = new creme.form.Select2(select);
 
@@ -1033,12 +1079,15 @@ QUnit.test('creme.form.Select2.destroy', function(assert) {
 });
 
 QUnit.test('creme.form.Select2.destroy (sortable)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 1, label: 'A'}
-    ]);
+    var select = this.createSelect({
+        multiple: true,
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 1, label: 'A'}
+        ]
+    });
 
-    select.attr('multiple', '');
+    assert.equal(select.prop('multiple'), true);
     select.val([1, 5]);
 
     var select2 = new creme.form.Select2(select, {multiple: true, sortable: true});
@@ -1060,10 +1109,12 @@ QUnit.test('creme.form.Select2.destroy (sortable)', function(assert) {
 });
 
 QUnit.test('creme.form.Select2.destroy (already deactivated)', function(assert) {
-    var select = this.createSelect([
-        {value: 5, label: 'E', selected: true},
-        {value: 1, label: 'A'}
-    ]).appendTo(this.qunitFixture('field'));
+    var select = this.createSelect({
+        choices: [
+            {value: 5, label: 'E', selected: true},
+            {value: 1, label: 'A'}
+        ]
+    });
     var select2 = new creme.form.Select2(select);
 
     assert.equal(true, select.is('.select2-hidden-accessible'));
@@ -1082,7 +1133,7 @@ QUnit.parametrize('creme.Select2EnumerableAdapter (options)', [
     [{'enum': {url: 'mock/enum', limit: 157}}, {url: 'mock/enum', debounce: 100, limit: 157, cache: false}],
     [{'enum': {url: 'mock/enum', cache: true, debounce: 0}}, {url: 'mock/enum', debounce: 0, limit: 50, cache: true}]
 ], function(options, expected, assert) {
-    var select = this.createSelect().appendTo(this.qunitFixture('field'));
+    var select = this.createSelect();
     var adapter = new S2.EnumerableAdapter(select, new S2.Options(options));
 
     assert.deepEqual(expected, adapter.enumOptions);
@@ -1152,7 +1203,7 @@ QUnit.parametrize('creme.Select2EnumerableAdapter (query)', [false, true], [
         }
     ]
 ], function(cache, params, expected, assert) {
-    var select = this.createSelect().appendTo(this.qunitFixture('field'));
+    var select = this.createSelect();
     var callback = new FunctionFaker();
     var adapter = new S2.EnumerableAdapter(select, new S2.Options({
         'enum': {
@@ -1235,7 +1286,7 @@ QUnit.parametrize('creme.Select2EnumerableAdapter (query + groups)', [
         }
     ]
 ], function(responseData, expected, assert) {
-    var select = this.createSelect().appendTo(this.qunitFixture('field'));
+    var select = this.createSelect();
     var callback = new FunctionFaker();
     var adapter = new S2.EnumerableAdapter(select, new S2.Options({
         'enum': {
@@ -1345,10 +1396,12 @@ QUnit.parametrize('creme.Select2EnumerableAdapter (enumFetchOptions)', [
         {value: '6', label: 'f', selected: false}
     ];
 
-    var select = this.createSelect([
-        {value: '1', label: 'a', selected: false},
-        {value: '2', label: 'b', selected: false}
-    ]).appendTo(this.qunitFixture('field'));
+    var select = this.createSelect({
+        choices: [
+            {value: '1', label: 'a', selected: false},
+            {value: '2', label: 'b', selected: false}
+        ]
+    });
 
     var adapter = new S2.EnumerableAdapter(select, new S2.Options({
         'enum': {
@@ -1437,12 +1490,15 @@ QUnit.parametrize('creme.form.Select2 (select, noEmpty)', [
         {value: '3', label: 'c', selected: false}
     ];
 
-    var select = this.createSelect([
-        {value: '1', label: 'a', selected: false},
-        {value: '2', label: 'b', selected: false}
-    ]).appendTo(this.qunitFixture('field'));
+    var select = this.createSelect({
+        multiple: params.multiple,
+        choices: [
+            {value: '1', label: 'a', selected: false},
+            {value: '2', label: 'b', selected: false}
+        ]
+    });
 
-    select.toggleAttr('multiple', params.multiple);
+    assert.equal(select.prop('multiple'), params.multiple);
     select.val('2');
 
     var select2 = new creme.form.Select2(select, {  // eslint-disable-line no-unused-vars

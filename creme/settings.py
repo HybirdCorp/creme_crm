@@ -819,7 +819,7 @@ CREME_CORE_CSS = [
 
     # Content
     'creme_core/css/jquery-css/creme-theme/jquery-ui-1.14.2.custom.css',
-    'creme_core/css/select2/select2-4.0.13.css',
+    'creme_core/css/select2/select2-4.2.0.css',
     'creme_core/css/select2/select2-creme.css',
     'creme_core/css/tinymce/tmce8-creme.css',
 
@@ -890,7 +890,7 @@ CREME_LIB_JS = [
     # 'creme_core/js/lib/editor/tinymce.3.4.9.js',
     'creme_core/js/lib/editor/tinymce-8.3.2.js',
     'creme_core/js/lib/Sortable/Sortable-1.15.7.js',
-    'creme_core/js/lib/select2/select2-4.0.13.full.js',
+    'creme_core/js/lib/select2/select2-4.2.0.full.js',
     'creme_core/js/lib/select2/i18n/en.js',
     'creme_core/js/lib/select2/i18n/fr.js',
     'creme_core/js/lib/select2/select2-jquery-3.6.0.js',
