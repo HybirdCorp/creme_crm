@@ -241,16 +241,14 @@ creme.dialog.Dialog = creme.component.Component.sub({
     _appendButton: function(buttons, name, label, action, options) {
         var self = this;
         var labels = this.options.defaultButtonLabels || {};
-        options = options || {};
-
-        var button = $.extend({
-                            'name': name,
-                            'text': labels[name] || label,
-                            'click': function(e) {
-                                action.apply(self, [$(this), e, options]);
-                                return false;
-                            }
-                        }, options);
+        var button = Object.assign({
+            name: name,
+            text: labels[name] || label,
+            click: function(e) {
+                action.apply(self, [$(this), e, options]);
+                return false;
+            }
+        }, options || {});
 
         buttons[name] = button;
         return button;
