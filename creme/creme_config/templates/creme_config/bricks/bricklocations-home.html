@@ -17,7 +17,7 @@
 {% block brick_table_columns %}
     {% brick_table_column title=_('Role') status='primary nowrap' %}
     {% brick_table_column title=_('Statistics') status='primary nowrap' %}
-    {% brick_table_column title=_('Action') status='action' colspan=2 %}
+    {% brick_table_column title=_('Action') status='action' colspan=3 %}
 {% endblock %}
 
 {% block brick_table_rows %}
@@ -35,7 +35,8 @@
             <td {% brick_table_data_status action %}>
                 {% brick_table_action id='edit' url='creme_config__edit_home_bricks'|url:'default' label=_('Edit this configuration') enabled=admin_perm %}
             </td>
-            <td {% brick_table_data_status action %}></td>
+            <td {% brick_table_data_status action %}>{# clone #}</td>
+            <td {% brick_table_data_status action %}>{# delete #}</td>
         </tr>
 
         {% if superuser_count %}
@@ -50,6 +51,9 @@
             </td>
             <td {% brick_table_data_status action %}>
                 {% brick_table_action id='edit' url='creme_config__edit_home_bricks'|url:'superuser' label=_('Edit this configuration') enabled=admin_perm %}
+            </td>
+            <td {% brick_table_data_status action %}>
+                {% brick_table_action id='edit' url='creme_config__clone_home_bricks_for_superuser'|url label=_('Clone this configuration') icon='clone' enabled=admin_perm %}
             </td>
             <td {% brick_table_data_status action %}>
                 {% brick_table_action id='delete' url=delete_url __role='superuser' label=_('Delete this configuration') enabled=admin_perm %}
@@ -70,6 +74,9 @@
             </td>
             <td {% brick_table_data_status action %}>
                 {% brick_table_action id='edit' url='creme_config__edit_home_bricks'|url:role.id label=_('Edit this configuration') enabled=admin_perm %}
+            </td>
+            <td {% brick_table_data_status action %}>
+                {% brick_table_action id='edit' url='creme_config__clone_home_bricks_for_role'|url:role.id label=_('Clone this configuration') icon='clone' enabled=admin_perm %}
             </td>
             <td {% brick_table_data_status action %}>
                 {% brick_table_action id='delete' url=delete_url __role=role.id label=_('Delete this configuration') enabled=admin_perm %}

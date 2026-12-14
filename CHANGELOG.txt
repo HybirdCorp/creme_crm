@@ -55,6 +55,7 @@
                   You can now create customised notification channels, which are
                   the only ones which can be used by this new action.
                 - When you disable a Workflow, a reason must now be given.
+            - You can now clone the configuration of blocks on Home for a role.
             - When you disable a UserRole, a reason must now be given; and if a role gets
               a filter with errors, it cannot be re-activated anymore.
         * Products :

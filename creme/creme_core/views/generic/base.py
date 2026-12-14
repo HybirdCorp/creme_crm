@@ -34,6 +34,7 @@ from django.http import (
 )
 from django.shortcuts import get_object_or_404, resolve_url
 from django.urls import reverse, reverse_lazy
+from django.utils.functional import Promise
 from django.utils.html import escape
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -515,7 +516,7 @@ class TitleMixin:
             it with the context given by the method get_title_format_data().
 
     """
-    title: str = '*insert title here*'
+    title: str | Promise = '*insert title here*'
 
     def get_title(self) -> str:
         return self.title.format(**self.get_title_format_data())

@@ -320,6 +320,18 @@ class BrickHomeLocation(CremeModel):
             role=role, block='??' if brick is None else brick.verbose_name,
         )
 
+    def clone_for_role(self, role: UserRole | None) -> BrickHomeLocation:
+        """Clone an instance to create the configuration of another role.
+        The returned instance is not saved (hint: you can use it in bulk_create()).
+        @param role: None means 'superuser'.
+        """
+        return type(self)(
+            brick_id=self.brick_id,
+            order=self.order,
+            role=role,
+            superuser=(role is None),
+        )
+
 
 class BrickMypageLocation(CremeModel):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE)

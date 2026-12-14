@@ -569,6 +569,16 @@ bricks_patterns = [
         name='creme_config__create_home_bricks',
     ),
     re_path(
+        r'^home/clone/(?P<role_id>\d+)[/]?$',
+        bricks.RoleBrickHomeLocationsCloning.as_view(),
+        name='creme_config__clone_home_bricks_for_role',
+    ),
+    re_path(
+        r'^home/clone/superuser[/]?$',
+        bricks.SuperuserBrickHomeLocationsCloning.as_view(),
+        name='creme_config__clone_home_bricks_for_superuser',
+    ),
+    re_path(
         r'^home/edit/(?P<role>\w+)[/]?$',
         bricks.HomeEdition.as_view(),
         name='creme_config__edit_home_bricks',

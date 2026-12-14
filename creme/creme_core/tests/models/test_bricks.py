@@ -465,7 +465,7 @@ class DetailBrickTestCase(BaseBrickTestCase):
 
 
 # TODO: add tests; split 'my_page' tests
-class HomeBrickTestCase(CremeTestCase):
+class HomeBrickTestCase(BaseBrickTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -530,6 +530,30 @@ class HomeBrickTestCase(CremeTestCase):
             ),
             str(loc3),
         )
+
+    def test_clone_for_role(self):
+        role = self.get_regular_role()
+        src = BrickHomeLocation.objects.create(
+            order=1, brick_id=self.TestBrick1.id,
+        )
+        clone = src.clone_for_role(role)
+        self.assertIsInstance(clone, BrickHomeLocation)
+        self.assertIsNone(clone.pk)
+        self.assertIsNone(clone.id)
+        self.assertEqual(src.brick_id, clone.brick_id)
+        self.assertEqual(src.order,    clone.order)
+        self.assertEqual(role, clone.role)
+        self.assertFalse(clone.superuser)
+
+    def test_clone_for_role__none(self):
+        src = BrickHomeLocation.objects.create(
+            order=2, brick_id=self.TestBrick2.id, role=self.get_regular_role(),
+        )
+        clone = src.clone_for_role(None)
+        self.assertEqual(src.brick_id, clone.brick_id)
+        self.assertEqual(src.order,    clone.order)
+        self.assertIsNone(clone.role)
+        self.assertTrue(clone.superuser)
 
     def test_mypage_str(self):
         loc1 = BrickMypageLocation.objects.create(brick_id=HistoryBrick.id, order=1)

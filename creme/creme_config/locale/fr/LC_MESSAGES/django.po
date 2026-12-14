@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Creme Creme-Config 3.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 15:50+0100\n"
+"POT-Creation-Date: 2026-12-16 10:22+0100\n"
 "Last-Translator: Hybird <contact@hybird.org>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
@@ -324,6 +324,24 @@ msgstr "La source et la cible doivent être différentes."
 
 msgid "Blocks to display on the home"
 msgstr "Blocs à afficher sur l'accueil"
+
+msgid "You cannot clone an empty configuration"
+msgstr "Vous ne pouvez pas cloner une configuration vide"
+
+#, python-brace-format
+msgid "*Superuser* (already configured with {count} block)"
+msgid_plural "*Superuser* (already configured with {count} blocks)"
+msgstr[0] "*Super-utilisateur* (déjà configuré avec {count} bloc)"
+msgstr[1] "*Super-utilisateur* (déjà configuré avec {count} blocs)"
+
+#, python-brace-format
+msgid "{role} (already configured with {count} block)"
+msgid_plural "{role} (already configured with {count} blocks)"
+msgstr[0] "{role} (déjà configuré avec {count} bloc)"
+msgstr[1] "{role} (déjà configuré avec {count} blocs)"
+
+msgid "There is no target role to clone the configuration"
+msgstr "Il n'y a pas de rôle cible pour cloner la configuration"
 
 msgid "Blocks to display on the «My Page» of the users"
 msgstr "Blocs à afficher sur le «Ma page» des utilisateurs"
@@ -1168,6 +1186,9 @@ msgstr "Pas de bloc"
 
 msgid "Edit this configuration"
 msgstr "Modifier cette configuration"
+
+msgid "Clone this configuration"
+msgstr "Cloner cette configuration"
 
 msgid "Delete this configuration"
 msgstr "Supprimer cette configuration"
@@ -2792,6 +2813,13 @@ msgstr "Modifier la configuration par défaut"
 msgid "Create home configuration for a role"
 msgstr "Créer la configuration de l'accueil d'un rôle"
 
+#, python-brace-format
+msgid "Clone the configuration of «{role}»"
+msgstr "Cloner la configuration de «{role}»"
+
+msgid "Clone the configuration of superusers"
+msgstr "Cloner la configuration des super-utilisateurs"
+
 msgid "Edit home configuration"
 msgstr "Modifier la configuration de l'accueil"
 
@@ -2861,13 +2889,6 @@ msgstr ""
 
 msgid "Clone the base configuration"
 msgstr "Cloner la configuration de base"
-
-#, python-brace-format
-msgid "Clone the configuration of «{role}»"
-msgstr "Cloner la configuration de «{role}»"
-
-msgid "Clone the configuration of superusers"
-msgstr "Cloner la configuration des super-utilisateurs"
 
 #, python-brace-format
 msgctxt "creme_config-property"

@@ -1471,7 +1471,7 @@ class BrickRegistry:
         yield from self._get_compatible_home_bricks(tag=self.Tag.MY_PAGE)
 
     def is_model_invalid(self, model: type[CremeEntity]) -> bool:
-        "See register_invalid_model()."
+        """See register_invalid_model()."""
         return model in self._invalid_models
 
 
