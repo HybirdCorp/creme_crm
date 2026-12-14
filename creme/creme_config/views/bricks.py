@@ -1,6 +1,6 @@
 ################################################################################
 #    Creme is a free/open-source Customer Relationship Management software
-#    Copyright (C) 2009-2025  Hybird
+#    Copyright (C) 2009-2026  Hybird
 #
 #    This program is free software: you can redistribute it and/or modify
 #    it under the terms of the GNU Affero General Public License as published by
@@ -214,6 +214,44 @@ class HomeCreation(base.ConfigCreation):
     # model = BrickHomeLocation
     form_class = bricks_forms.BrickHomeLocationsAddingForm
     title = _('Create home configuration for a role')
+
+
+class RoleBrickHomeLocationsCloning(base.ConfigCreation):
+    title = _('Clone the configuration of «{role}»')
+    submit_label = _('Create the configuration')
+    form_class = bricks_forms.BrickHomeLocationsCloningForm
+    role_id_url_kwarg = 'role_id'
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.role_to_clone = None
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['role_to_clone'] = self.get_role_to_clone()
+
+        return kwargs
+
+    def get_role_to_clone(self):
+        role = self.role_to_clone
+        if role is None:
+            role = self.role_to_clone = get_object_or_404(
+                UserRole, id=self.kwargs[self.role_id_url_kwarg],
+            )
+
+        return role
+
+    def get_title_format_data(self) -> dict:
+        data = super().get_title_format_data()
+        data['role'] = self.get_role_to_clone()
+
+        return data
+
+
+class SuperuserBrickHomeLocationsCloning(base.ConfigCreation):
+    title = _('Clone the configuration of superusers')
+    submit_label = _('Create the configuration')
+    form_class = bricks_forms.BrickHomeLocationsCloningForm
 
 
 class HomeEdition(RoleRelatedMixin, base.ConfigEdition):

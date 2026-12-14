@@ -1762,6 +1762,14 @@ class DetailBricksConfigTestCase(BaseBricksConfigTestCase):
 
 
 class HomeBricksConfigTestCase(BaseBricksConfigTestCase):
+    @staticmethod
+    def _build_clone_role_url(role1):
+        return reverse('creme_config__clone_home_bricks_for_role', args=(role1.id,))
+
+    @staticmethod
+    def _build_clone_superuser_url():
+        return reverse('creme_config__clone_home_bricks_for_superuser')
+
     @parameterized.expand([False, True])
     def test_add(self, superuser):
         if superuser:
@@ -2073,6 +2081,287 @@ class HomeBricksConfigTestCase(BaseBricksConfigTestCase):
 
         self.assertEqual(1, BrickHomeLocation.objects.filter(role=None, superuser=False).count())
         self.assertEqual(1, BrickHomeLocation.objects.filter(role=role).count())
+
+    def test_clone_role_config__role_to_role(self):
+        self.login_as_root()
+        self.assertFalse(BrickHomeLocation.objects.filter(superuser=True))
+
+        role1 = self.role
+        role2 = self.create_role()
+        self.assertFalse(BrickHomeLocation.objects.filter(role=role2))
+
+        get_bricks = self.brick_registry.get_compatible_home_bricks
+        brick_ids = [brick_cls.id for brick_cls in islice(get_bricks(), 3)]
+
+        create_loc = BrickHomeLocation.objects.create
+        create_loc(brick_id=brick_ids[0], order=1)
+        create_loc(brick_id=brick_ids[1], order=2)
+
+        role1_locs = [
+            create_loc(role=role1, order=1, brick_id=brick_ids[0]),
+            create_loc(role=role1, order=2, brick_id=brick_ids[1]),
+            create_loc(role=role1, order=1, brick_id=brick_ids[2]),
+        ]
+
+        url = self._build_clone_role_url(role1)
+        context1 = self.assertGET200(url).context
+        self.assertEqual(
+            _('Clone the configuration of «{role}»').format(role=role1.name),
+            context1.get('title'),
+        )
+        self.assertEqual(_('Create the configuration'), context1.get('submit_label'))
+
+        with self.assertNoException():
+            fields = context1['form'].fields
+
+            target_f = fields['target']
+            target_choices = [*target_f.choices]
+
+        self.assertEqual(1, len(fields))
+
+        self.assertTrue(target_f.required)
+        self.assertEqual(
+            _('If the target has already a configuration, it will be overridden'),
+            target_f.help_text,
+        )
+        self.assertInChoices(
+            value='superuser', label='*{}*'.format(_('Superuser')), choices=target_choices,
+        )
+        self.assertInChoices(
+            value=role2.id, label=role2.name, choices=target_choices,
+        )
+        self.assertNotInChoices(value=role1.id, choices=target_choices)
+        self.assertNotInChoices(value='',       choices=target_choices)
+
+        # ---
+        self.assertNoFormError(self.client.post(
+            url, data={'target': role2.id},
+        ))
+        self.assertCountEqual(
+            [(loc.brick_id, loc.order) for loc in role1_locs],
+            BrickHomeLocation.objects.filter(role=role2, superuser=False)
+                                     .values_list('brick_id', 'order'),
+        )
+
+    def test_clone_role_config__role_to_superuser(self):
+        self.login_as_root()
+        role = self.get_regular_role()
+
+        brick_ids = [
+            brick_cls.id
+            for brick_cls in islice(self.brick_registry.get_compatible_home_bricks(), 3)
+        ]
+
+        create_loc = BrickHomeLocation.objects.create
+        create_loc(brick_id=brick_ids[0], order=1)
+        create_loc(brick_id=brick_ids[1], order=2)
+        create_loc(brick_id=brick_ids[2], order=3)
+
+        role_locs = [
+            create_loc(brick_id=brick_ids[0], role=role, order=1),
+            create_loc(brick_id=brick_ids[1], role=role, order=2),
+        ]
+
+        self.assertNoFormError(self.client.post(
+            self._build_clone_role_url(role),
+            data={'target': 'superuser'},
+        ))
+
+        self.assertCountEqual(
+            [(loc.brick_id, loc.order) for loc in role_locs],
+            BrickHomeLocation.objects.filter(role=None, superuser=True)
+                                     .values_list('brick_id', 'order'),
+        )
+
+    def test_clone_role_config__superuser_to_role(self):
+        self.login_as_root()
+        role = self.get_regular_role()
+
+        brick_ids = [
+            brick_cls.id
+            for brick_cls in islice(self.brick_registry.get_compatible_home_bricks(), 3)
+        ]
+
+        create_loc = BrickHomeLocation.objects.create
+        create_loc(brick_id=brick_ids[0], order=1)
+        create_loc(brick_id=brick_ids[1], order=2)
+        create_loc(brick_id=brick_ids[2], order=3)
+
+        superuser_locs = [
+            create_loc(brick_id=brick_ids[0], superuser=True, order=1),
+            create_loc(brick_id=brick_ids[1], superuser=True, order=2),
+        ]
+
+        url = self._build_clone_superuser_url()
+        context1 = self.assertGET200(url).context
+        self.assertEqual(
+            _('Clone the configuration of superusers'),
+            context1.get('title'),
+        )
+        self.assertEqual(_('Create the configuration'), context1.get('submit_label'))
+
+        with self.assertNoException():
+            fields = context1['form'].fields
+            target_f = fields['target']
+            target_choices = [*target_f.choices]
+
+        # self.assertFalse(target_f.required)
+        self.assertNotInChoices(value='',          choices=target_choices)
+        self.assertNotInChoices(value='superuser', choices=target_choices)
+        self.assertInChoices(
+            value=role.id, label=role.name, choices=target_choices,
+        )
+
+        # ---
+        self.assertNoFormError(self.client.post(url, data={'target': role.id}))
+
+        self.assertCountEqual(
+            [(loc.brick_id, loc.order) for loc in superuser_locs],
+            BrickHomeLocation.objects.filter(role=role, superuser=False)
+                                     .values_list('brick_id', 'order'),
+        )
+
+    def test_clone_role_config__override__role(self):
+        """Override existing configuration (role)."""
+        self.login_as_root()
+
+        role1 = self.role
+        role2 = self.create_role()
+
+        brick_ids = [
+            brick_cls.id
+            for brick_cls in islice(self.brick_registry.get_compatible_home_bricks(), 4)
+        ]
+
+        create_loc = BrickHomeLocation.objects.create
+        create_loc(order=1, brick_id=brick_ids[0])
+
+        create_loc(role=role1, order=1, brick_id=brick_ids[0])
+        create_loc(role=role1, order=2, brick_id=brick_ids[1])
+
+        role2_locs = [
+            create_loc(role=role2, order=1, brick_id=brick_ids[2]),
+            create_loc(role=role2, order=2, brick_id=brick_ids[3]),
+        ]
+
+        default_count = BrickHomeLocation.objects.filter(role=None, superuser=False).count()
+
+        url = self._build_clone_role_url(role2)
+        response1 = self.assertGET200(url)
+
+        with self.assertNoException():
+            target_choices = [*response1.context['form'].fields['target'].choices]
+
+        self.assertInChoices(
+            value=role1.id,
+            label=ngettext(
+                singular='{role} (already configured with {count} block)',
+                plural='{role} (already configured with {count} blocks)',
+                number=2,
+            ).format(role=role1.name, count=2),
+            choices=target_choices,
+        )
+
+        # ---
+        self.assertNoFormError(self.client.post(
+            url, data={'target': role1.id},
+        ))
+
+        self.assertCountEqual(
+            [(loc.brick_id, loc.order) for loc in role2_locs],
+            BrickHomeLocation.objects.filter(role=role1, superuser=False)
+                                     .values_list('brick_id', 'order'),
+        )
+        self.assertEqual(
+            default_count,
+            BrickHomeLocation.objects.filter(role=None, superuser=False).count(),
+        )
+
+    def test_clone_role_config__override__superuser(self):
+        """Override existing configuration (superuser)."""
+        self.login_as_root()
+        role = self.role
+        brick_ids = [
+            brick_cls.id
+            for brick_cls in islice(self.brick_registry.get_compatible_home_bricks(), 4)
+        ]
+
+        create_loc = BrickHomeLocation.objects.create
+        create_loc(order=1, brick_id=brick_ids[0])
+        default_count = BrickHomeLocation.objects.filter(role=None, superuser=False).count()
+
+        create_loc(superuser=True, order=1, brick_id=brick_ids[0])
+        create_loc(superuser=True, order=2, brick_id=brick_ids[1])
+
+        role_locs = [
+            create_loc(role=role, order=1, brick_id=brick_ids[2]),
+            create_loc(role=role, order=2, brick_id=brick_ids[3]),
+        ]
+
+        url = self._build_clone_role_url(role)
+        response1 = self.assertGET200(url)
+
+        with self.assertNoException():
+            target_choices = [*response1.context['form'].fields['target'].choices]
+
+        self.assertInChoices(
+            value='superuser',
+            label=ngettext(
+                singular='*Superuser* (already configured with {count} block)',
+                plural='*Superuser* (already configured with {count} blocks)',
+                number=2,
+            ).format(count=2),
+            choices=target_choices,
+        )
+
+        # ---
+        self.assertNoFormError(self.client.post(url, data={'target': 'superuser'}))
+        self.assertCountEqual(
+            [(loc.brick_id, loc.order) for loc in role_locs],
+            BrickHomeLocation.objects.filter(role=None, superuser=True)
+                                     .values_list('brick_id', 'order'),
+        )
+        self.assertEqual(
+            default_count,
+            BrickHomeLocation.objects.filter(role=None, superuser=False).count(),
+        )
+
+    def test_clone_role_config__empty_source(self):
+        self.login_as_root()
+
+        msg = _('You cannot clone an empty configuration')
+
+        role = self.role
+        self.assertFalse(BrickHomeLocation.objects.filter(role=role))
+        self.assertContains(
+            self.client.get(self._build_clone_role_url(role)),
+            text=msg, status_code=409,
+        )
+
+        # ---
+        self.assertFalse(BrickHomeLocation.objects.filter(superuser=True))
+        self.assertContains(
+            self.client.get(self._build_clone_superuser_url()),
+            text=msg, status_code=409,
+        )
+
+    def test_clone_role_config__empty_target(self):
+        self.login_as_root()
+
+        UserRole.objects.filter(id=self.role.id).delete()
+        self.assertFalse(UserRole.objects.all())
+
+        brick_id = next(
+            brick_cls.id
+            for brick_cls in self.brick_registry.get_compatible_home_bricks()
+        )
+        BrickHomeLocation.objects.create(brick_id=brick_id, superuser=True, order=1)
+
+        self.assertContains(
+            self.client.get(self._build_clone_superuser_url()),
+            text=_('There is no target role to clone the configuration'),
+            status_code=409,
+        )
 
     def test_delete__for_role(self):
         self.login_as_root()

@@ -16,7 +16,7 @@
 #    along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ################################################################################
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from django import forms
 from django.contrib.contenttypes.models import ContentType
@@ -32,6 +32,7 @@ from creme.creme_core.core.entity_cell import (
     EntityCellRegularField,
     EntityCellRelation,
 )
+from creme.creme_core.core.exceptions import ConflictError
 from creme.creme_core.forms import base
 from creme.creme_core.forms import fields as core_fields
 from creme.creme_core.forms.header_filter import EntityCellsField
@@ -309,7 +310,7 @@ class BrickDetailviewLocationsCloningForm(base.CremeForm):
             target_choices.append((role.id, label))
 
         target_f.choices = target_choices
-        target_f.empty_label = '*{}*'.format(gettext('Superuser'))
+        # target_f.empty_label = '*{}*'.format(gettext('Superuser'))
 
     def clean_target(self):
         target_id = self.cleaned_data['target']
@@ -362,8 +363,8 @@ class BrickDetailviewLocationsEditionForm(_BrickDetailviewLocationsForm):
 
         hat_f = fields.get('hat')
         if hat_f:
-            HEADER = BrickDetailviewLocation.HAT
-            selected = [bl.brick_id for bl in locations if bl.zone == HEADER]
+            HAT = BrickDetailviewLocation.HAT
+            selected = [bl.brick_id for bl in locations if bl.zone == HAT]
             hat_f.initial = selected[0] if selected else hat_f.choices[0][0]
 
 
@@ -414,6 +415,94 @@ class BrickHomeLocationsAddingForm(_BrickLocationsForm):
             role=role,
             superuser=(role is None),
         )
+
+
+class BrickHomeLocationsCloningForm(base.CremeForm):
+    target = forms.ChoiceField(
+        label=_('Role to configure'),
+        help_text=_('If the target has already a configuration, it will be overridden'),
+        # widget=core_widgets.PrettySelect,  # NB: labels are long
+    )
+
+    SUPERUSER_VALUE = 'superuser'
+
+    def __init__(self, role_to_clone: UserRole | None = None, *args, **kwargs):
+        """@param role_to_clone: <None> means superuser."""
+        super().__init__(*args, **kwargs)
+        self.role_to_clone = role_to_clone
+
+        config_counter = Counter()
+        for role_id in BrickHomeLocation.objects.exclude(
+            role__isnull=True, superuser=False,
+        ).values_list('role', flat=True):
+            config_counter[role_id] += 1
+
+        if not config_counter.get(role_to_clone.id if role_to_clone else None):
+            raise ConflictError(gettext('You cannot clone an empty configuration'))
+
+        target_choices = []
+        # TODO: ignore deactivated roles
+        #       VS keep them in order we can fix them when they are deactivated
+        roles = UserRole.objects.all()
+
+        if role_to_clone:
+            super_count = config_counter[None]
+            target_choices.append((
+                self.SUPERUSER_VALUE,
+                ngettext(
+                    singular='*Superuser* (already configured with {count} block)',
+                    plural='*Superuser* (already configured with {count} blocks)',
+                    number=super_count,
+                ).format(count=super_count)
+                if super_count else '*{}*'.format(gettext('Superuser')),
+            ))
+
+            roles = roles.exclude(id=role_to_clone.id)
+
+        for role in roles:
+            count = config_counter[role.id]
+            target_choices.append((
+                role.id,
+                ngettext(
+                    singular='{role} (already configured with {count} block)',
+                    plural='{role} (already configured with {count} blocks)',
+                    number=count,
+                ).format(role=role, count=count) if count else str(role),
+            ))
+
+        if not target_choices:
+            raise ConflictError(
+                gettext('There is no target role to clone the configuration')
+            )
+
+        self.fields['target'].choices = target_choices
+
+    def clean_target(self):
+        target_id = self.cleaned_data['target']
+
+        return (
+            None
+            if target_id == self.SUPERUSER_VALUE else
+            UserRole.objects.get(id=target_id)
+        )
+
+    def save(self, *args, **kwargs):
+        cdata = self.cleaned_data
+        role_to_clone = self.role_to_clone
+        target = cdata['target']
+
+        # TODO: recycle instances if possible?
+        BrickHomeLocation.objects.filter(
+            role=target, superuser=(target is None),
+        ).delete()
+
+        BrickHomeLocation.objects.bulk_create([
+            loc.clone_for_role(target)
+            for loc in BrickHomeLocation.objects.filter(
+                role=role_to_clone,
+                superuser=(role_to_clone is None),
+            )
+        ])
 
 
 class BrickHomeLocationsEditionForm(_BrickLocationsForm):
