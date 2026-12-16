@@ -130,9 +130,9 @@ class Snapshot:
                 except ValidationError as e:
                     if getattr(e, 'code', '') != 'blank':  # TODO: set of ignored code?
                         logger.critical(
-                            'Snapshot.compare(): the field "%s.%s" has been assigned '
-                            'with an invalid value <%s> (original error: %s)',
-                            type(instance).__name__, fname, new_value, e,
+                            'Snapshot.compare(): the field "%s.%s" (pk=%s) has been '
+                            'assigned with an invalid value <%s> (original error: %s)',
+                            type(instance).__name__, fname, instance.pk, new_value, e,
                         )
                         continue
 
