@@ -377,7 +377,7 @@ class ReportChartHandTestCase(CremeTestCase):
         self.assertEqual(ReportChart.Group.CUSTOM_DAY, hand.hand_id)
         self.assertEqual(_('By days'), hand.verbose_name)
         self.assertEqual(
-            _('the custom field does not exist any more.'),
+            _('the custom field does not exist anymore.'),
             hand.abscissa_error,
         )
         self.assertEqual('??', hand.verbose_abscissa)

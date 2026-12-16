@@ -1247,7 +1247,7 @@ class ChartTestCase(AxisFieldsMixin, BaseReportsTestCase):
         hand = chart.hand
         self.assertEqual('??', hand.verbose_abscissa)
         self.assertEqual(
-            _('the custom field does not exist any more.'), hand.abscissa_error,
+            _('the custom field does not exist anymore.'), hand.abscissa_error,
         )
 
     def test_fetch__month(self):
@@ -1967,7 +1967,7 @@ class ChartTestCase(AxisFieldsMixin, BaseReportsTestCase):
         hand = chart.hand
         self.assertEqual('??', hand.verbose_abscissa)
         self.assertEqual(
-            _('the custom field does not exist any more.'), hand.abscissa_error,
+            _('the custom field does not exist anymore.'), hand.abscissa_error,
         )
 
     def test_fetch__customfk__count(self):
