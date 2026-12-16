@@ -682,7 +682,7 @@ class _ChartHandCustomField(ChartHand):
         cell = chart.abscissa_info.cell
         if cell is None:
             cfield = None
-            self.abscissa_error = _('the custom field does not exist any more.')
+            self.abscissa_error = _('the custom field does not exist anymore.')
         else:
             cfield = cell.custom_field
 
