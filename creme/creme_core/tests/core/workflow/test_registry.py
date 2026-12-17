@@ -59,6 +59,10 @@ class WorkflowRegistryTestCase(CremeTestCase):
             f'<p class="errorlist">{message}</p>', trigger.description,
         )
 
+        with self.assertRaises(WorkflowBrokenData) as cm2:
+            trigger.validate()
+        self.assertEqual(message, str(cm2.exception))
+
     def test_broken_source(self):
         message = 'Model is invalid'
         source = BrokenSource(message=message)

@@ -26,7 +26,7 @@ import enum
 import logging
 import re
 from collections.abc import Iterable, Iterator
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Self, override
 
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model, signals  # QuerySet
@@ -279,6 +279,12 @@ class WorkflowTrigger:
         """
         raise NotImplementedError
 
+    def validate(self) -> None:
+        """Raise an exception if the instance contains error.
+        @raise WorkflowBrokenData.
+        """
+        pass
+
 
 class BrokenTrigger(WorkflowTrigger):
     def __init__(self, message: str):
@@ -288,13 +294,21 @@ class BrokenTrigger(WorkflowTrigger):
     def message(self):
         return self._message
 
+    @override
     def activate(self, event):
         # TODO: log?
         return None
 
+    @override
     @property
     def description(self):
-        return format_html('<p class="errorlist">{message}</p>', message=self.message)
+        return format_html(
+            '<p class="errorlist">{message}</p>', message=self.message,
+        )
+
+    @override
+    def validate(self):
+        raise WorkflowBrokenData(self._message)
 
 
 # Sources ----------------------------------------------------------------------

@@ -61,6 +61,9 @@ class EntityCreationTriggerTestCase(CremeTestCase):
             trigger.description,
         )
 
+        with self.assertNoException():
+            trigger.validate()
+
         # Deserialization ---
         deserialized = EntityCreationTrigger.from_dict(serialized)
         self.assertIsInstance(deserialized, EntityCreationTrigger)
@@ -207,6 +210,9 @@ class PropertyAddingTriggerTestCase(CremeTestCase):
             trigger.description,
         )
 
+        with self.assertNoException():
+            trigger.validate()
+
         # Deserialization ---
         deserialized = PropertyAddingTrigger.from_dict(serialized)
         self.assertIsInstance(deserialized, PropertyAddingTrigger)
@@ -276,18 +282,18 @@ class PropertyAddingTriggerTestCase(CremeTestCase):
         self.assertNotEqual(trigger1, None)
 
     def test_ptype_error(self):
+        str_uuid = str(uuid4())
         trigger = PropertyAddingTrigger.from_dict({
             'type': PropertyAddingTrigger.type_id,
             'entity_model': 'creme_core.fakeorganisation',
-            'ptype': str(uuid4()),
+            'ptype': str_uuid,
         })
 
         with self.assertNumQueries(1):
-            with self.assertRaises(WorkflowBrokenData) as cm:
+            with self.assertRaises(WorkflowBrokenData) as cm1:
                 trigger.property_type  # NOQA
-        self.assertEqual(
-            _('The property type does not exist anymore'), str(cm.exception),
-        )
+        err_msg = _('The property type does not exist anymore (uuid="{}")').format(str_uuid)
+        self.assertEqual(err_msg, str(cm1.exception))
 
         with self.assertNumQueries(0):
             with self.assertRaises(WorkflowBrokenData):
@@ -295,11 +301,14 @@ class PropertyAddingTriggerTestCase(CremeTestCase):
 
         self.assertHTMLEqual(
             '{label}<p class="errorlist">{error}</p>'.format(
-                label=_('A property has been added'),
-                error=_('The property type does not exist anymore'),
+                label=_('A property has been added'), error=err_msg,
             ),
             trigger.description,
         )
+
+        with self.assertRaises(WorkflowBrokenData) as cm2:
+            trigger.validate()
+        self.assertEqual(err_msg, str(cm2.exception))
 
     def test_model_error(self):
         with self.assertRaises(WorkflowBrokenData):
@@ -496,20 +505,22 @@ class RelationAddingTriggerTestCase(CremeTestCase):
                 'object_model': 'unknown.invalid',
             })
 
-    def test_relation_adding__rtype_error(self):
+    def test_rtype_error(self):
+        str_id = 'my_app-invalid'
         trigger = RelationAddingTrigger.from_dict({
             'type': RelationAddingTrigger.type_id,
             'subject_model': 'creme_core.fakecontact',
-            'rtype': str(uuid4()),
+            'rtype': str_id,
             'object_model': 'creme_core.fakeorganisation',
         })
 
         with self.assertNumQueries(1):
-            with self.assertRaises(WorkflowBrokenData) as cm:
+            with self.assertRaises(WorkflowBrokenData) as cm1:
                 trigger.relation_type  # NOQA
-        self.assertEqual(
-            _('The relationship type does not exist anymore'), str(cm.exception),
-        )
+        err_msg = _(
+            'The relationship type does not exist anymore (id="{}")'
+        ).format(str_id)
+        self.assertEqual(err_msg, str(cm1.exception))
 
         with self.assertNumQueries(0):
             with self.assertRaises(WorkflowBrokenData):
@@ -517,11 +528,14 @@ class RelationAddingTriggerTestCase(CremeTestCase):
 
         self.assertHTMLEqual(
             '{label}<p class="errorlist">{error}</p>'.format(
-                label=_('A relationship has been added'),
-                error=_('The relationship type does not exist anymore'),
+                label=_('A relationship has been added'), error=err_msg,
             ),
             trigger.description,
         )
+
+        with self.assertRaises(WorkflowBrokenData) as cm2:
+            trigger.validate()
+        self.assertEqual(err_msg, str(cm2.exception))
 
     def test_activate__raw_subject(self):
         user = self.get_root_user()

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Creme Creme-Core 3.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 16:12+0100\n"
+"POT-Creation-Date: 2026-12-17 14:13+0100\n"
 "Last-Translator: Hybird <contact@hybird.org>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
@@ -5135,8 +5135,8 @@ msgstr "Une propriété a été ajoutée"
 msgid "A property «{label}» has been added"
 msgstr "Une propriété «{label}» a été ajoutée"
 
-msgid "The property type does not exist anymore"
-msgstr "Le type de propriété n'existe plus"
+msgid "The property type does not exist anymore (uuid=\"{}\")"
+msgstr "Le type de propriété n'existe plus (uuid=\"{}\")"
 
 msgid "A relationship has been added"
 msgstr "Une relation a été ajoutée"
@@ -5145,8 +5145,8 @@ msgstr "Une relation a été ajoutée"
 msgid "A relationship «{predicate}» has been added to a «{model}»"
 msgstr "Une relation «{predicate}» a été ajoutée à une fiche «{model}»"
 
-msgid "The relationship type does not exist anymore"
-msgstr "Le type de relation n'existe plus"
+msgid "The relationship type does not exist anymore (id=\"{}\")"
+msgstr "Le type de relation n'existe plus (id=\"{}\")"
 
 msgid "Created entity"
 msgstr "Fiche créée"
@@ -5235,6 +5235,9 @@ msgstr "Champ «{field}» de : {source}"
 msgid "First related entity"
 msgstr "Première fiche reliée"
 
+msgid "The relationship type does not exist anymore"
+msgstr "Le type de relation n'existe plus"
+
 #, python-brace-format
 msgid "First related entity to: {source}"
 msgstr "Première fiche reliée à : {source}"
@@ -5287,6 +5290,9 @@ msgstr ""
 #, python-brace-format
 msgid "The user-source «{name}» is broken (original error: {error})"
 msgstr "La source-utilisateur «{name}» est cassée (erreur originale : {error})"
+
+msgid "The property type does not exist anymore"
+msgstr "Le type de propriété n'existe plus"
 
 #, python-brace-format
 msgid "Adding the property «{property}» to: {source}"

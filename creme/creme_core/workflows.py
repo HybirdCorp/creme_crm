@@ -264,7 +264,9 @@ class PropertyAddingTrigger(WorkflowTrigger):
 
         if ptype is False:
             raise WorkflowBrokenData(
-                gettext('The property type does not exist anymore')
+                gettext(
+                    'The property type does not exist anymore (uuid="{}")'
+                ).format(self._ptype_uuid)
             )
 
         return ptype
@@ -298,6 +300,10 @@ class PropertyAddingTrigger(WorkflowTrigger):
     @override
     def root_sources(self):
         return [TaggedEntitySource(model=self._entity_model)]
+
+    @override
+    def validate(self):
+        self.property_type  # NOQA
 
 
 class RelationAddingTrigger(WorkflowTrigger):
@@ -396,11 +402,15 @@ class RelationAddingTrigger(WorkflowTrigger):
     def relation_type(self) -> RelationType:
         rtype = self._rtype
         if rtype is None:
-            self._rtype = rtype = RelationType.objects.filter(id=self._rtype_id).first() or False
+            self._rtype = rtype = RelationType.objects.filter(
+                id=self._rtype_id,
+            ).first() or False
 
         if rtype is False:
             raise WorkflowBrokenData(
-                gettext('The relationship type does not exist anymore')
+                gettext(
+                    'The relationship type does not exist anymore (id="{}")'
+                ).format(self._rtype_id)
             )
 
         return rtype
@@ -440,6 +450,10 @@ class RelationAddingTrigger(WorkflowTrigger):
             SubjectEntitySource(model=self._subject_model),
             ObjectEntitySource(model=self._object_model),
         ]
+
+    @override
+    def validate(self):
+        self.relation_type  # NOQA
 
 
 # Action sources ---------------------------------------------------------------
