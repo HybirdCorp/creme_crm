@@ -761,7 +761,8 @@ class HeaderFilterViewsTestCase(CremeTestCase):
         # POST ---
         field_name1 = 'first_name'
         field_name2 = 'last_name'
-        name = 'Cloned filter'
+        # name = 'Cloned filter'
+        name = 'Clonëd filter'  # Special char should be transformed in ID
         POST_response = self.client.post(
             url,
             follow=True,
@@ -775,6 +776,11 @@ class HeaderFilterViewsTestCase(CremeTestCase):
         self.assertNoFormError(POST_response)
 
         hfilter = self.get_object_or_fail(HeaderFilter, name=name)
+        self.assertStartsWith(
+            hfilter.pk,
+            # 'creme_core-userhf_creme_core-fakecontact-',
+            'creme_core-custom_creme_core-fakecontact-cloned-filter',
+        )
         self.assertNotEqual(source_hf.id, hfilter.id)
         self.assertEqual(user, hfilter.user)
         self.assertTrue(hfilter.is_private)
