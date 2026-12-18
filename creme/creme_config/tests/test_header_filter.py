@@ -89,7 +89,8 @@ class HeaderFilterConfigTestCase(BrickTestCaseMixin, CremeTestCase):
 
         self.assertIs(form.initial.get('is_private'), False)
 
-        name = 'My simple view'
+        # name = 'My simple view'
+        name = 'My simple viëw'  # Special char should be transformed in ID
         response2 = self.client.post(
             url,
             data={
@@ -100,6 +101,11 @@ class HeaderFilterConfigTestCase(BrickTestCaseMixin, CremeTestCase):
         self.assertNoFormError(response2)
 
         hfilter = self.get_object_or_fail(HeaderFilter, name=name)
+        self.assertStartsWith(
+            hfilter.pk,
+            # 'creme_core-userhf_creme_core-fakecontact-',
+            'creme_core-custom_creme_core-fakecontact-my-simple-view',
+        )
         self.assertEqual(ct, hfilter.entity_type)
         self.assertIsNone(hfilter.user)
         self.assertTrue(hfilter.is_custom)

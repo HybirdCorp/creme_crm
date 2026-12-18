@@ -1,6 +1,6 @@
 ################################################################################
 #    Creme is a free/open-source Customer Relationship Management software
-#    Copyright (C) 2009-2025  Hybird
+#    Copyright (C) 2009-2026  Hybird
 #
 #    This program is free software: you can redistribute it and/or modify
 #    it under the terms of the GNU Affero General Public License as published by
@@ -32,6 +32,7 @@ from django.db.transaction import atomic
 from django.forms.fields import Field
 from django.forms.widgets import Widget
 from django.utils.choices import CallableChoiceIterator
+from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 from ..core.entity_cell import (
@@ -684,11 +685,17 @@ class HeaderFilterCreationForm(_HeaderFilterForm):
         instance = self.instance
         ct = instance.entity_type
 
+        prefix = f'creme_core-custom_{ct.app_label}-{ct.model}-'
+        # NB: 20 == max size of the 64 bits random number added at the end
+        slug_limit = HeaderFilter._meta.get_field('id').max_length - len(prefix) - 20
+
         kwargs['commit'] = False
         super().save(*args, **kwargs)
         generate_string_id_and_save(
-            HeaderFilter, [instance],
-            f'creme_core-userhf_{ct.app_label}-{ct.model}-',
+            model=HeaderFilter,
+            objects=[instance],
+            # prefix=f'creme_core-userhf_{ct.app_label}-{ct.model}-',
+            prefix=prefix + slugify(instance.name)[:slug_limit],
         )
 
         return instance
@@ -716,11 +723,17 @@ class HeaderFilterCloningForm(_HeaderFilterForm):
         instance = self.instance
         ct = instance.entity_type
 
+        prefix = f'creme_core-custom_{ct.app_label}-{ct.model}-'
+        # NB: 20 == max size of the 64 bits random number added at the end
+        slug_limit = HeaderFilter._meta.get_field('id').max_length - len(prefix) - 20
+
         kwargs['commit'] = False
         super().save(*args, **kwargs)
         generate_string_id_and_save(
-            HeaderFilter, [instance],
-            f'creme_core-userhf_{ct.app_label}-{ct.model}-',
+            model=HeaderFilter,
+            objects=[instance],
+            # prefix=f'creme_core-userhf_{ct.app_label}-{ct.model}-',
+            prefix=prefix + slugify(instance.name)[:slug_limit],
         )
 
         return instance
