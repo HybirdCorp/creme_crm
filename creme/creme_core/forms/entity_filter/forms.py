@@ -19,6 +19,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms.widgets import Textarea
+from django.utils.text import slugify
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 
@@ -125,7 +126,8 @@ class _EntityFilterForm(CremeModelForm):
 
 
 class EntityFilterCreationForm(_EntityFilterForm):
-    pk_prefix = 'creme_core-userfilter_'
+    # pk_prefix = 'creme_core-userfilter_'
+    pk_prefix = 'creme_core-custom_'
 
     def __init__(self, ctype, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -139,10 +141,17 @@ class EntityFilterCreationForm(_EntityFilterForm):
         instance = self.instance
         ct = self._entity_type
 
+        prefix = f'{self.pk_prefix}{ct.app_label}-{ct.model}-'
+        # NB: 20 == max size of the 64 bits random number added at the end
+        slug_limit = EntityFilter._meta.get_field('id').max_length - len(prefix) - 20
+        slug = slugify(instance.name)[:slug_limit]
+
         super().save(commit=False, *args, **kwargs)
         generate_string_id_and_save(
-            EntityFilter, [instance],
-            f'{self.pk_prefix}{ct.app_label}-{ct.model}-',
+            model=EntityFilter,
+            objects=[instance],
+            # prefix=f'{self.pk_prefix}{ct.app_label}-{ct.model}-',
+            prefix=prefix + slug,
         )
 
         instance.set_conditions(
@@ -157,7 +166,8 @@ class EntityFilterCreationForm(_EntityFilterForm):
 
 # TODO: factorise
 class EntityFilterCloningForm(_EntityFilterForm):
-    pk_prefix = 'creme_core-userfilter_'
+    # pk_prefix = 'creme_core-userfilter_'
+    pk_prefix = 'creme_core-custom_'
 
     def __init__(self, source: EntityFilter, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -181,10 +191,17 @@ class EntityFilterCloningForm(_EntityFilterForm):
         instance = self.instance
         ct = self._entity_type
 
+        prefix = f'{self.pk_prefix}{ct.app_label}-{ct.model}-'
+        # NB: 20 == max size of the 64 bits random number added at the end
+        slug_limit = EntityFilter._meta.get_field('id').max_length - len(prefix) - 20
+        slug = slugify(instance.name)[:slug_limit]
+
         super().save(commit=False, *args, **kwargs)
         generate_string_id_and_save(
-            EntityFilter, [instance],
-            f'{self.pk_prefix}{ct.app_label}-{ct.model}-',
+            model=EntityFilter,
+            objects=[instance],
+            # prefix=f'{self.pk_prefix}{ct.app_label}-{ct.model}-',
+            prefix=prefix + slug,
         )
 
         instance.set_conditions(
