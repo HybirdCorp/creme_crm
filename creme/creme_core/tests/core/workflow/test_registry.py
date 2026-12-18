@@ -99,6 +99,11 @@ class WorkflowRegistryTestCase(CremeTestCase):
         with self.assertNoException():
             action.execute({})
 
+        # Validate ---
+        with self.assertRaises(WorkflowBrokenData) as cm:
+            action.validate()
+        self.assertEqual(message, str(cm.exception))
+
     def test_register_triggers(self):
         registry = WorkflowRegistry()
         self.assertFalse([*registry.trigger_classes])

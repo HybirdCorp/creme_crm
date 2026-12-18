@@ -1469,6 +1469,11 @@ class PropertyAddingAction(WorkflowAction):
         if model == CremePropertyType:
             yield self.property_type
 
+    @override
+    def validate(self):
+        # TODO: validate source
+        self.property_type  # NOQA
+
 
 class RelationAddingAction(WorkflowAction):
     """Action which creates a Relation between 2 chosen sources."""

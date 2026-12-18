@@ -84,6 +84,9 @@ class PropertyAddingActionTestCase(CremeTestCase):
             repr(action),
         )
 
+        with self.assertNoException():
+            action.validate()
+
         # De-serialisation ---
         deserialized = PropertyAddingAction.from_dict(
             data=serialized, registry=workflow_registry,
@@ -215,6 +218,11 @@ class PropertyAddingActionTestCase(CremeTestCase):
         with self.assertNumQueries(0):
             with self.assertRaises(WorkflowBrokenData):
                 action.property_type  # NOQA
+
+        # Validate ---
+        with self.assertRaises(WorkflowBrokenData) as cm2:
+            action.validate()
+        self.assertEqual(err_msg, str(cm2.exception))
 
         # Render ---
         self.assertHTMLEqual(

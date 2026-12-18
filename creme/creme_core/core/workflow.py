@@ -751,6 +751,12 @@ class WorkflowAction:
         #       yield from source.soft_references(model=model)
         yield from ()
 
+    def validate(self) -> None:
+        """Raise an exception if the instance contains error.
+        @raise WorkflowBrokenData.
+        """
+        pass
+
 
 class BrokenAction(WorkflowAction):
     """Used to represent an Action which has been badly loaded."""
@@ -761,12 +767,18 @@ class BrokenAction(WorkflowAction):
     def message(self):
         return self._message
 
+    @override
     def execute(self, *args, **kwargs):
         # TODO: log?
         pass
 
+    @override
     def render(self, user):
         return format_html('<p class="errorlist">{message}</p>', message=self.message)
+
+    @override
+    def validate(self):
+        raise WorkflowBrokenData(self._message)
 
 
 # Registry ---------------------------------------------------------------------
