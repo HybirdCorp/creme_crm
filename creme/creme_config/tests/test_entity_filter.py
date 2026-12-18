@@ -104,7 +104,7 @@ class EntityFilterConfigTestCase(BrickTestCaseMixin, CremeTestCase):
         self.assertIs(form.initial.get('is_private'), False)
 
         # ---
-        name = 'Filter 01'
+        name = 'All Ikaris'
         operator = operators.IEQUALS
         field_name = 'last_name'
         value = 'Ikari'
@@ -122,6 +122,11 @@ class EntityFilterConfigTestCase(BrickTestCaseMixin, CremeTestCase):
         ))
 
         efilter = self.get_object_or_fail(EntityFilter, name=name)
+        self.assertStartsWith(
+            efilter.pk,
+            # 'creme_core-userfilter_creme_core-fakecontact-',
+            'creme_core-custom_creme_core-fakecontact-all-ikaris',
+        )
         self.assertEqual(ct, efilter.entity_type)
         self.assertTrue(efilter.is_custom)
         self.assertFalse(efilter.is_private)

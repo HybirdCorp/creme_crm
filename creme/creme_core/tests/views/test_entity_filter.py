@@ -1898,7 +1898,7 @@ class EntityFilterCloningTestCase(EntityFilterTestCaseMixin, CremeTestCase):
         self.assertEqual('first_name',                         initial_cond.name)
 
         # ---
-        name = 'Cloned Filter'
+        name = 'All Ikaris'
         operator = operators.IEQUALS
         field_name = 'last_name'
         value = 'Ikari'
@@ -1920,6 +1920,11 @@ class EntityFilterCloningTestCase(EntityFilterTestCaseMixin, CremeTestCase):
         self.assertNoFormError(response2)
 
         efilter = self.get_alone_element(EntityFilter.objects.filter(name=name))
+        self.assertStartsWith(
+            efilter.pk,
+            # 'creme_core-userfilter_creme_core-fakecontact-',
+            'creme_core-custom_creme_core-fakecontact-all-ikaris',
+        )
         self.assertNotEqual(source_pk, efilter.id)
         self.assertEqual(FakeContact, efilter.entity_type.model_class())
         self.assertTrue(efilter.is_custom)
@@ -1971,13 +1976,15 @@ class EntityFilterCloningTestCase(EntityFilterTestCaseMixin, CremeTestCase):
         model = ce_type.entity_model
         # Avoid an error message ("no view...")
         HeaderFilter.objects.proxy(
-            id='creme_core-userhf_creme_core-customeentity1-1',
+            # id='creme_core-userhf_creme_core-customeentity1-1',
+            id='creme_core-custom_creme_core-customeentity1-1',
             name='Shop lite view', model=model,
             cells=[(EntityCellRegularField, 'name')],
         ).get_or_create()
 
         source_efilter = EntityFilter.objects.smart_update_or_create(
-            pk='creme_core-userfilter_creme_core-customeentity1-1',
+            # pk='creme_core-userfilter_creme_core-customeentity1-1',
+            pk='creme_core-custom_creme_core-customeentity1-1',
             name='A filter for Acmes', model=model,
             is_custom=False,
             conditions=[
