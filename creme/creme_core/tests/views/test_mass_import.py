@@ -428,7 +428,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertTrue(all(r.messages for r in results))  # Sector not found
 
     def _test_import__create_related_entities(self, builder):
-        "Create entities to link with them."
+        """Create entities to link with them."""
         user = self.login_as_root_and_get()
         contact_ids = [*FakeContact.objects.values_list('id', flat=True)]
 
@@ -495,6 +495,82 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
 
     def test_xlsx__create_related_entities(self):
         return self._test_import__create_related_entities(self._build_xlsx_doc)
+
+    def test_csv__boolean(self):
+        user = self.login_as_root_and_get()
+
+        contact_count = FakeContact.objects.count()
+
+        lines = [
+            ('First name', 'Last name', 'Is a Nerd', 'Loves comics'),
+            ('Rei',        'Ayanami',   '1',          '1'),
+            ('Asuka',      'Langley',   '0',          '0'),
+            ('Shinji',     'Ikari',     '',           ''),
+        ]
+
+        doc = self._build_csv_doc(lines, user=user)
+        url = self._build_import_url(FakeContact)
+        response1 = self.client.post(
+            url,
+            data={
+                'step':       0,
+                'document':   doc.id,
+                'has_header': True,
+            },
+        )
+        self.assertNoFormError(response1)
+
+        with self.assertNoException():
+            form = response1.context['form']
+            is_a_nerd_f = form.fields['is_a_nerd']
+            loves_comics_f = form.fields['loves_comics']
+
+        self.assertEqual(
+            _(
+                'Hint: the file should contain numbers 0 (for no/false) & 1 (for yes/true); '
+                'empty values are interpreted as false.'
+            ),
+            is_a_nerd_f.help_text,
+        )
+        self.assertEqual(
+            _('Hint: the file should contain numbers 0 (for no) & 1 (for yes), or be empty.'),
+            loves_comics_f.help_text,
+        )
+
+        # ---
+        response2 = self.client.post(
+            url,
+            follow=True,
+            data={
+                **self.lv_import_data,
+                'document': doc.id,
+                'has_header': True,
+                'user': user.id,
+
+                'is_a_nerd_colselect': 3,
+                # 'is_a_nerd_defval': 'on',
+                'loves_comics_colselect': 4,
+            },
+        )
+        self.assertNoFormError(response2)
+
+        self._execute_job(response2)
+        self.assertEqual(
+            contact_count + len(lines) - 1,  # '-1' for header
+            FakeContact.objects.count(),
+        )
+
+        rei = self.get_object_or_fail(FakeContact, first_name=lines[1][0])
+        self.assertIs(True, rei.is_a_nerd)
+        self.assertIs(True, rei.loves_comics)
+
+        asuka = self.get_object_or_fail(FakeContact, first_name=lines[2][0])
+        self.assertIs(False, asuka.is_a_nerd)
+        self.assertIs(False, asuka.loves_comics)
+
+        shinji = self.get_object_or_fail(FakeContact, first_name=lines[3][0])
+        self.assertIs(False, shinji.is_a_nerd)
+        self.assertIsNone(shinji.loves_comics)
 
     def test_other_csv_separator(self):
         user = self.login_as_root_and_get()
