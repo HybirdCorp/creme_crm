@@ -1551,7 +1551,7 @@ class ImportForm(CremeModelForm):
     )
 
     error_messages = {
-        'invalid_document': _('This document does not exist or does not exist any more.'),
+        'invalid_document': _('This document does not exist or does not exist anymore.'),
         'forbidden_read': _('You have not the credentials to read this document.'),
     }
 
@@ -2052,6 +2052,14 @@ def extractorfield_factory(modelfield, header_dict, choices, **kwargs):
     # With the fix for the EnumerableChoiceField default, the initial can be a callable and should
     # be evaluated in the boundfield. We need to do the same here.
     default_value = formfield.initial() if callable(formfield.initial) else formfield.initial
+
+    if isinstance(modelfield, models.BooleanField):
+        kwargs['help_text'] = _(
+            'Hint: the file should contain numbers 0 (for no) & 1 (for yes), or be empty.'
+        ) if modelfield.null else _(
+            'Hint: the file should contain numbers 0 (for no/false) & 1 (for yes/true); '
+            'empty values are interpreted as false.'
+        )
 
     return RegularFieldExtractorField(
         choices=choices,
