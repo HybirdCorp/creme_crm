@@ -35,13 +35,13 @@
                 'mock/error': backend.response(500, 'HTTP - Error 500')
             });
 
-            function _entity_edit_view(url, data, options) {
+            function _entityEditView(url, data, options) {
                 var value = data.field_value[0];
 
                 if (Object.isEmpty(value)) {
                     return backend.response(200, createEditActionFormHtml({
                         field_name: data._bulk_fieldname,
-                        entities: (data.entities ? data.entities.split('.') : [])
+                        entities: (data.entities || [])
                     }));
                 } else {
                     return backend.response(200, '<div>${count} entitie(s) have been updated !</div>'.template({
@@ -77,9 +77,9 @@
                         })
                     });
                 },
-                'mock/entity/edit': _entity_edit_view,
-                'mock/entity/edit/field-a': _entity_edit_view,
-                'mock/entity/edit/field-b': _entity_edit_view,
+                'mock/entity/edit': _entityEditView,
+                'mock/entity/edit/field-a': _entityEditView,
+                'mock/entity/edit/field-b': _entityEditView,
                 'mock/entity/addto': function(url, data, options) {
                     if (Object.isEmpty(data.addto[0])) {
                         return backend.response(200, MOCK_FORM_ADDTO);
@@ -361,8 +361,8 @@
 
         createColumnTitleHtml: function(label, options) {
             options = options || {};
-            var is_sorted = options.sorted;
-            var is_sortable = options.sortable || is_sorted;
+            var isSorted = options.sorted;
+            var isSortable = options.sortable || isSorted;
 
             return (
                 '<th data-column-key="${name}" class="lv-column cl_lv ${sortable} ${sorted}">'
@@ -370,8 +370,8 @@
                 + '</th>').template({
                     label: label,
                     name: options.name,
-                    sortable: is_sortable ? 'sortable' : '',
-                    sorted: is_sorted ? 'sorted' : '',
+                    sortable: isSortable ? 'sortable' : '',
+                    sorted: isSorted ? 'sorted' : '',
                     disabled: options.disabled ? 'disabled' : ''
                 });
         },

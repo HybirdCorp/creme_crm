@@ -207,8 +207,10 @@ creme.lv_widget.EditSelectedAction = creme.lv_widget.SelectedAction.sub({
         var dialog = new creme.dialog.FormDialog({
             url: options.url,
             data: {
+                // GET data : &entites=1.2.3
                 entities: selection.join('.')
             },
+            // POST data : entities = [1, 2, 3]
             submitData: {entities: selection},
             // DO NOT close the popup on form success !
             closeOnFormSuccess: false
