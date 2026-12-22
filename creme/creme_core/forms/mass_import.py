@@ -215,87 +215,169 @@ class RegularFieldExtractor(SingleColumnExtractor):
         self._fk_model: type[Model] | None = None
         self._m2m: bool | None = None
         self._fk_form: type[CremeModelForm] | None = None
+        self._separator = ''
 
     def set_subfield_search(self,
                             subfield_search: str,
                             subfield_model: type[Model],
                             multiple: bool,
                             creation_form_class: type[CremeModelForm] | None,
+                            separator: str = '',
                             ) -> None:
         self._subfield_search = subfield_search
         self._fk_model = subfield_model
         self._m2m = multiple
         self._fk_form = creation_form_class
+        self._separator = separator
+
+    # def extract_value(self, line, user) -> ExtractedTuple:
+    #     value = self._default_value
+    #     err_msg = None
+    #
+    #     if self._column_index:  # 0 -> not in csv
+    #         line_value = (line[self._column_index - 1] or '').strip()
+    #
+    #         if line_value:
+    #             if self._subfield_search:
+    #                 data = {self._subfield_search: line_value}
+    #
+    #                 try:
+    #                     value = self._fk_model.objects.get(**data)
+    #                 except Exception as e:
+    #                     fk_form = self._fk_form
+    #
+    #                     if fk_form:  # Try to create the referenced instance
+    #                         empty_form = fk_form(user=user)
+    #                         for field_name, field in empty_form.fields.items():
+    #                             data.setdefault(
+    #                                 field_name,
+    #                                 empty_form.get_initial_for_field(
+    #                                     field=field, field_name=field_name,
+    #                                 ),
+    #                             )
+    #
+    #                         creator = fk_form(user=user, data=data)
+    #
+    #                         if creator.is_valid():
+    #                             creator.save()
+    #
+    #                             value = creator.instance
+    #                         else:
+    #                             err_msg = gettext(
+    #                                 'Error while extracting value: tried to retrieve '
+    #                                 'and then build «{value}» (column {column}) on {model}. '
+    #                                 'Raw error: [{raw_error}]'
+    #                             ).format(
+    #                                 raw_error=e,
+    #                                 column=self._column_index,
+    #                                 value=line_value,
+    #                                 model=self._fk_model._meta.verbose_name,
+    #                             )
+    #                     else:
+    #                         err_msg = gettext(
+    #                             'Error while extracting value: tried to retrieve '
+    #                             '«{value}» (column {column}) on {model}. '
+    #                             'Raw error: [{raw_error}]'
+    #                         ).format(
+    #                             raw_error=e,
+    #                             column=self._column_index,
+    #                             value=line_value,
+    #                             model=self._fk_model._meta.verbose_name,
+    #                         )
+    #
+    #                 if self._m2m:
+    #                     value = [value]
+    #             else:
+    #                 try:
+    #                     value = self._value_castor(line_value)
+    #                 except ValidationError as e:
+    #                     err_msg = e.messages[0]
+    #                 except Exception as e:
+    #                     err_msg = str(e)
+    #
+    #     return value, err_msg
+    def _get_or_create(self, user, searched):
+        value = err_msg = None
+        model = self._fk_model
+        data = {self._subfield_search: searched}
+
+        try:
+            value = model.objects.get(**data)
+        except Exception as e:
+            fk_form = self._fk_form
+
+            if fk_form:  # Try to create the referenced instance
+                # We want to create an instance with only one field,
+                # even if there are several required fields.
+                # So we fall back to initial values (corresponding
+                # to 'default' in model if form has not been customised).
+                empty_form = fk_form(user=user)
+                for field_name, field in empty_form.fields.items():
+                    data.setdefault(
+                        field_name,
+                        empty_form.get_initial_for_field(
+                            field=field, field_name=field_name,
+                        ),
+                    )
+
+                creator = fk_form(user=user, data=data)
+
+                if creator.is_valid():
+                    creator.save()
+
+                    value = creator.instance
+                else:
+                    # TODO: form errors in the message too
+                    err_msg = gettext(
+                        'Error while extracting value: tried to retrieve and '
+                        'then build «{value}» (column {column}) on {model}. '
+                        'Raw error: [{raw_error}]'
+                    ).format(
+                        raw_error=e,
+                        column=self._column_index,
+                        value=searched,
+                        model=model._meta.verbose_name,
+                    )
+            else:
+                err_msg = gettext(
+                    'Error while extracting value: tried to retrieve '
+                    '«{value}» (column {column}) on {model}. '
+                    'Raw error: [{raw_error}]'
+                ).format(
+                    raw_error=e,
+                    column=self._column_index,
+                    value=searched,
+                    model=model._meta.verbose_name,
+                )
+
+        return value, err_msg
 
     def extract_value(self, line, user) -> ExtractedTuple:
         value = self._default_value
         err_msg = None
 
         if self._column_index:  # 0 -> not in csv
-            # line_value = line[self._column_index - 1]
             line_value = (line[self._column_index - 1] or '').strip()
 
             if line_value:
                 if self._subfield_search:
-                    data = {self._subfield_search: line_value}
-                    # retriever = (
-                    #     self._fk_model.objects.filter
-                    #     if self._m2m else
-                    #     self._fk_model.objects.get
-                    # )
-
-                    try:
-                        # value = retriever(**data)
-                        value = self._fk_model.objects.get(**data)
-                    except Exception as e:
-                        fk_form = self._fk_form
-
-                        if fk_form:  # Try to create the referenced instance
-                            # We want to create an instance with only one field,
-                            # even if there are several required fields.
-                            # So we fall back to initial values (corresponding
-                            # to 'default' in model if form has not been customised).
-                            empty_form = fk_form(user=user)
-                            for field_name, field in empty_form.fields.items():
-                                data.setdefault(
-                                    field_name,
-                                    empty_form.get_initial_for_field(
-                                        field=field, field_name=field_name,
-                                    ),
-                                )
-
-                            creator = fk_form(user=user, data=data)
-
-                            if creator.is_valid():
-                                creator.save()
-
-                                value = creator.instance
-                            else:
-                                # TODO: form errors in the message too
-                                err_msg = gettext(
-                                    'Error while extracting value: tried to retrieve '
-                                    'and then build «{value}» (column {column}) on {model}. '
-                                    'Raw error: [{raw_error}]'
-                                ).format(
-                                    raw_error=e,
-                                    column=self._column_index,
-                                    value=line_value,
-                                    model=self._fk_model._meta.verbose_name,
-                                )
-                        else:
-                            err_msg = gettext(
-                                'Error while extracting value: tried to retrieve '
-                                '«{value}» (column {column}) on {model}. '
-                                'Raw error: [{raw_error}]'
-                            ).format(
-                                raw_error=e,
-                                column=self._column_index,
-                                value=line_value,
-                                model=self._fk_model._meta.verbose_name,
-                            )
-
                     if self._m2m:
-                        value = [value]
+                        value = []
+                        sep = self._separator
+
+                        for searched in (line_value.split(sep) if sep else [line_value]):
+                            searched = searched.strip()
+                            if searched:
+                                sub_value, err_msg = self._get_or_create(
+                                    user=user, searched=searched,
+                                )
+
+                                if err_msg:
+                                    break
+
+                                value.append(sub_value)
+                    else:
+                        value, err_msg = self._get_or_create(user=user, searched=line_value)
                 else:
                     try:
                         value = self._value_castor(line_value)
@@ -316,6 +398,7 @@ class RegularFieldExtractorWidget(BaseExtractorWidget):
         self.default_value_widget = None
         self.subfield_select = None  # TODO: rename 'subfield_choices'
         self.propose_creation = False
+        self.propose_separator = False
 
     def get_context(self, name, value, attrs):
         value = value or {}
@@ -347,6 +430,8 @@ class RegularFieldExtractorWidget(BaseExtractorWidget):
         widget_cxt['searched_subfield'] = value.get('subfield_search')
         widget_cxt['propose_creation'] = self.propose_creation
         widget_cxt['creation_checked'] = value.get('subfield_create', False)
+        widget_cxt['propose_separator'] = self.propose_separator
+        widget_cxt['propose_separator'] = value.get('subfield_separator')
 
         # Default value widget ------
         widget_cxt['default_value_widget'] = self.default_value_widget.get_context(
@@ -366,6 +451,7 @@ class RegularFieldExtractorWidget(BaseExtractorWidget):
             'selected_column': get(f'{name}_colselect'),
             'subfield_search': get(f'{name}_subfield'),
             'subfield_create': get(f'{name}_create', False),
+            'subfield_separator': get(f'{name}_separator', ''),
             'default_value': self.default_value_widget.value_from_datadict(
                 data=data,
                 files=files,
@@ -433,6 +519,7 @@ class RegularFieldExtractorField(forms.Field):
         subfield_choices = None
         creation_form_cls = None
         creator_field_name = None
+        propose_separator = False
 
         if remote_field:
             model = remote_field.model
@@ -475,11 +562,14 @@ class RegularFieldExtractorField(forms.Field):
                 ),
             )
 
+            propose_separator = isinstance(self._modelfield, models.ManyToManyField)
+
         widget = self.widget
         self._subfield_choices = widget.subfield_select  = subfield_choices
         self._creation_form_class = creation_form_cls
         widget.propose_creation = bool(creation_form_cls)
         self._creator_field_name = creator_field_name
+        widget.propose_separator = propose_separator
 
     def clean(self, value):
         try:
@@ -543,6 +633,7 @@ class RegularFieldExtractorField(forms.Field):
                     multiple=isinstance(model_field, ManyToManyField),
                     # TODO: improve widget to disable creation check instead of hiding it.
                     creation_form_class=self._creation_form_class if subfield_create else None,
+                    separator=value.get('subfield_separator', ''),
                 )
 
         return extractor

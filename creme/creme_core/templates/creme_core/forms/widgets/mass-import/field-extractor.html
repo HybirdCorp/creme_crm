@@ -13,15 +13,23 @@
 
                 {% with sel=widget.searched_subfield %}
                 <select name="{{name}}_subfield"{% if hide_select %} hidden{% endif %}>
-                {% for ovalue, olabel in sub_choices %}
+                  {% for ovalue, olabel in sub_choices %}
                     <option value="{{ovalue}}"{% if ovalue == sel %} selected{% endif %}>{{olabel}}</option>
-                {% endfor %}
+                  {% endfor %}
                 </select>
                 {% endwith %}
 
                 {% if widget.propose_creation %}&nbsp;
-                <label for="{{id}}_create">{% if hide_select %}{% translate 'Create if not found?' %}{% else %}{% translate 'Create if not found? (only with the field marked [CREATION])' %}{% endif %}
+                <label for="{{id}}_create">
+                    {% if hide_select %}{% translate 'Create if not found?' %}{% else %}{% translate 'Create if not found? (only with the field marked [CREATION])' %}{% endif %}
                     <input type="checkbox" id="{{id}}_create" name="{{name}}_create"{% if widget.creation_checked %} checked{% endif %}>
+                </label>
+                {% endif %}
+
+                {% if widget.propose_separator %}&nbsp;
+                <label for="{{id}}_separator" title="{% translate 'Split the content with a separator (like comma) to get several elements. Leave empty to not split.' %}">
+                    {% translate 'Separator' %}
+                    <input type="text" id="{{id}}_separator" name="{{name}}_separator" value="{{widget.separator}}">
                 </label>
                 {% endif %}
             {% endwith %}

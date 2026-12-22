@@ -10,6 +10,7 @@ from django.utils.text import slugify
 from django.utils.timezone import now
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
+from parameterized import parameterized
 
 from creme.creme_core import workflows
 from creme.creme_core.constants import UUID_CHANNEL_JOBS
@@ -665,6 +666,61 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         shinji = self.get_object_or_fail(FakeContact, first_name=lines[3][0])
         self.assertFalse(shinji.languages.all())
 
+    @parameterized.expand(['/', ',', '##'])
+    def test_csv__m2m__split(self, sep):
+        user = self.login_as_root_and_get()
+
+        lang1 = Language.objects.create(name='Elf')
+        lang_name2 = 'Dwarf'
+
+        contact_count = FakeContact.objects.count()
+
+        lines = [
+            ('First name', 'Last name', 'Languages'),
+            ('Rei',        'Ayanami',   f'{lang1.name} {sep} {lang_name2} {sep}'),
+        ]
+
+        doc = self._build_csv_doc(lines, user=user)
+        url = self._build_import_url(FakeContact)
+        response1 = self.client.post(
+            url,
+            data={
+                'step':       0,
+                'document':   doc.id,
+                'has_header': True,
+            },
+        )
+        self.assertNoFormError(response1)
+
+        # ---
+        response2 = self.client.post(
+            url,
+            follow=True,
+            data={
+                **self.lv_import_data,
+                'document': doc.id,
+                'has_header': True,
+                'user': user.id,
+
+                'languages_colselect': 3,
+                'languages_subfield': 'name',
+                'languages_create': 'on',
+                'languages_separator': sep,
+            },
+        )
+        self.assertNoFormError(response2)
+
+        job = self._execute_job(response2)
+        self.assertEqual(contact_count + 1, FakeContact.objects.count())
+
+        lang2 = self.get_object_or_fail(Language, name=lang_name2)
+
+        rei = self.get_object_or_fail(FakeContact, first_name=lines[1][0])
+        self.assertCountEqual([lang1, lang2], rei.languages.all())
+
+        result = self.get_alone_element(self._get_job_results(job))
+        self.assertFalse(result.messages)
+
     def test_other_csv_separator(self):
         user = self.login_as_root_and_get()
         contact_ids = [*FakeContact.objects.values_list('id', flat=True)]
@@ -881,7 +937,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertCountEqual([dis_lang2], c3.languages.all())
 
     def test_duplicated_relations(self):
-        "Same Relation in fixed & dynamic fields at creation."
+        """Same Relation in fixed & dynamic fields at creation."""
         user = self.login_as_root_and_get()
 
         employed = RelationType.objects.builder(
@@ -913,7 +969,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertHaveRelation(subject=rei, type=employed, object=nerv)  # Not duplicate error
 
     def test_relations__ptype_constraint__object(self):
-        "Constraint on object."
+        """Constraint on object."""
         user = self.login_as_root_and_get()
 
         ptype = CremePropertyType.objects.create(text='Is rich')
@@ -1003,7 +1059,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_relations__ptype_constraint__subject__fixed__error(self):
-        "Constraint on subject: fixed relationships + error."
+        """Constraint on subject: fixed relationships + error."""
         user = self.login_as_root_and_get()
 
         ptype = CremePropertyType.objects.create(text='Is a pilot')
@@ -1048,7 +1104,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_relations__ptype_constraint__subject__fixed__ok(self):
-        "Constraint on subject: fixed relationships (OK)."
+        """Constraint on subject: fixed relationships (OK)."""
         user = self.login_as_root_and_get()
 
         ptype = CremePropertyType.objects.create(text='Is a pilot')
@@ -1083,7 +1139,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertHaveRelation(subject=rei, type=employed, object=nerv)
 
     def test_relations__ptype_constraint__subject__dynamic__error(self):
-        "Constraint on subject: dynamic relationships + error."
+        """Constraint on subject: dynamic relationships + error."""
         user = self.login_as_root_and_get()
 
         ptype = CremePropertyType.objects.create(text='Is a pilot')
@@ -1132,7 +1188,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_relations__ptype_constraint__subject__dynamic__ok(self):
-        "Constraint on subject: dynamic relationships (OK)."
+        """Constraint on subject: dynamic relationships (OK)."""
         user = self.login_as_root_and_get()
 
         ptype = CremePropertyType.objects.create(text='Is a pilot')
@@ -1167,7 +1223,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertHaveRelation(subject=rei, type=employed, object=nerv)
 
     def test_relations__forbidden_ptype__object(self):
-        "Constraint on object (forbidden property type)."
+        """Constraint on object (forbidden property type)."""
         user = self.login_as_root_and_get()
 
         ptype = CremePropertyType.objects.create(text='Went bankrupt')
@@ -1257,7 +1313,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_relations__forbidden_ptype__subject__fixed__error(self):
-        "Fixed relationships + error."
+        """Fixed relationships + error."""
         user = self.login_as_root_and_get()
 
         ptype = CremePropertyType.objects.create(text='Hates big robots')
@@ -1300,7 +1356,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_relations__forbidden_ptype__subject__fixed__ok(self):
-        "Fixed relationships (OK)."
+        """Fixed relationships (OK)."""
         user = self.login_as_root_and_get()
 
         create_ptype = CremePropertyType.objects.create
@@ -1335,7 +1391,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertHaveRelation(subject=rei, type=employed, object=nerv)
 
     def test_relations__forbidden_ptype__subject__dynamic__error(self):
-        "Dynamic relationships + error."
+        """Dynamic relationships + error."""
         user = self.login_as_root_and_get()
 
         ptype = CremePropertyType.objects.create(text='Hates big robots')
@@ -1383,7 +1439,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_relations__forbidden_ptype__subject__dynamic__ok(self):
-        "Constraint on subject: dynamic relationships (OK)."
+        """Constraint on subject: dynamic relationships (OK)."""
         user = self.login_as_root_and_get()
 
         create_ptype = CremePropertyType.objects.create
@@ -1422,7 +1478,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertHaveRelation(subject=rei, type=employed, object=nerv)
 
     def test_default_value(self):
-        "Use default value when CSV value is empty (+ fix unicode bug)."
+        """Use default value when CSV value is empty (+ fix Unicode bug)."""
         user = self.login_as_root_and_get()
 
         first_name = 'Gentoku'
@@ -1450,7 +1506,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         return self.get_object_or_fail(cf.value_class, custom_field=cf, entity=entity)
 
     def test_custom_fields(self):
-        "CustomField.INT, STR & FLOAT, update, cast error."
+        """CustomField.INT, STR & FLOAT, update, cast error."""
         user = self.login_as_root_and_get()
 
         int_def_value = 175
@@ -1562,7 +1618,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertEqual(ryomou, jr_error.real_entity)
 
     def test_custom_fields__enum__no_choice_creation(self):
-        "CustomField.ENUM/MULTI_ENUM (no creation of choice)."
+        """CustomField.ENUM/MULTI_ENUM (no creation of choice)."""
         user = self.login_as_root_and_get()
         contact_ids = [*FakeContact.objects.values_list('id', flat=True)]
 
@@ -1716,7 +1772,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self._assertNoResultError(self._get_job_results(job))
 
     def test_custom_fields__enum__creation_perms(self):
-        "CustomField.ENUM/MULTI_ENUM: creation credentials."
+        """CustomField.ENUM/MULTI_ENUM: creation credentials."""
         user = self.login_as_standard(
             allowed_apps=['creme_core', 'documents'],
             creatable_models=[FakeContact, Document],
@@ -1963,7 +2019,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_error__required__regular_field(self):
-        "Required field without column or default value."
+        """Required field without column or default value."""
         user = self.login_as_root_and_get()
 
         lines = [('Capital',), ('1000',)]  # No 'Name'
@@ -2080,7 +2136,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertEqual('FF0000', status.color)
 
     def test_auxiliary_creation__error__creation_disabled(self):
-        "Creation for 'auxiliary' model is disabled in creme_config."
+        """Creation for 'auxiliary' model is disabled in creme_config."""
         user = self.login_as_root_and_get()
 
         doc = self._build_csv_doc([('Ayanami', 'Rei', 'Pilot')], user=user)
@@ -2105,7 +2161,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_auxiliary_creation__error__custom_creation_url(self):
-        "Creation for 'auxiliary' model in creme_config use a custom URL."
+        """Creation for 'auxiliary' model in creme_config use a custom URL."""
         user = self.login_as_root_and_get()
 
         doc = self._build_csv_doc([('NERV', 'Secret organisation')], user=user)
@@ -2159,7 +2215,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_creation_perms(self):
-        "Creation credentials for imported model."
+        """Creation credentials for imported model."""
         user = self.login_as_standard(
             allowed_apps=['creme_core'],
             creatable_models=[FakeOrganisation],  # Not Contact
@@ -2196,7 +2252,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_creation_perms__related_entities(self):
-        "Creation credentials for related entities."
+        """Creation credentials for related entities."""
         user = self.login_as_standard(
             allowed_apps=['creme_core', 'documents'],
             creatable_models=[FakeContact, Document],  # Not Organisation
@@ -2358,7 +2414,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_update__several_entities_found(self):
-        "Several existing entities found."
+        """Several existing entities found."""
         user = self.login_as_root_and_get()
 
         last_name = 'Ayanami'
@@ -2481,7 +2537,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertEqual(1, len(results))
 
     def test_update__fk_as_key(self):
-        "Update key uses a FK."
+        """Update key uses a FK."""
         user = self.login_as_root_and_get()
 
         civ1, civ2 = FakeCivility.objects.all()[:2]
@@ -2787,7 +2843,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.get_object_or_fail(FakeContact, first_name=asuka_line[0], last_name=asuka_line[1])
 
     def _aux_test_dl_errors(self, doc_builder, result_builder, ext, header=False):
-        "CSV, no header."
+        """CSV, no header."""
         user = self.login_as_root_and_get()
 
         first_name = 'Unchô'
@@ -2853,7 +2909,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         )
 
     def test_dl_errors__csv__header(self):
-        "CSV, header."  # TODO: other separator
+        """CSV, header."""  # TODO: other separator
         self._aux_test_dl_errors(
             self._build_csv_doc,
             result_builder=self._csv_to_list,
