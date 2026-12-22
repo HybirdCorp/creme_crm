@@ -5,7 +5,9 @@
   Users side :
   ------------
     # The mass-import has been improved :
-       - A help text has been added to boolean fields ; it explains expected values.
+        - The creation of referenced items for ManyToMany fields did not work.
+        - The labels of referenced items are stripped in order to avoid useless spaces.
+        - A help text has been added to boolean fields ; it explains expected values.
 
 
 == Version 2.8.8 ==

@@ -231,19 +231,21 @@ class RegularFieldExtractor(SingleColumnExtractor):
         err_msg = None
 
         if self._column_index:  # 0 -> not in csv
-            line_value = line[self._column_index - 1]
+            # line_value = line[self._column_index - 1]
+            line_value = (line[self._column_index - 1] or '').strip()
 
             if line_value:
                 if self._subfield_search:
                     data = {self._subfield_search: line_value}
-                    retriever = (
-                        self._fk_model.objects.filter
-                        if self._m2m else
-                        self._fk_model.objects.get
-                    )
+                    # retriever = (
+                    #     self._fk_model.objects.filter
+                    #     if self._m2m else
+                    #     self._fk_model.objects.get
+                    # )
 
                     try:
-                        value = retriever(**data)
+                        # value = retriever(**data)
+                        value = self._fk_model.objects.get(**data)
                     except Exception as e:
                         fk_form = self._fk_form
 
@@ -290,6 +292,9 @@ class RegularFieldExtractor(SingleColumnExtractor):
                                 value=line_value,
                                 model=self._fk_model._meta.verbose_name,
                             )
+
+                    if self._m2m:
+                        value = [value]
                 else:
                     try:
                         value = self._value_castor(line_value)
@@ -298,6 +303,7 @@ class RegularFieldExtractor(SingleColumnExtractor):
                     except Exception as e:
                         err_msg = str(e)
 
+        # TODO: clear value if error?
         return value, err_msg
 
 
@@ -1099,7 +1105,8 @@ class CustomFieldExtractor(SingleColumnExtractor):
         err_msg = None
 
         if self._column_index:  # 0 -> not in csv
-            line_value = line[self._column_index - 1]
+            # line_value = line[self._column_index - 1]
+            line_value = (line[self._column_index - 1] or '').strip()
 
             if line_value:
                 if self._manage_enum:
