@@ -601,6 +601,70 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertIs(False, shinji.is_a_nerd)
         self.assertIsNone(shinji.loves_comics)
 
+    def test_csv__m2m__create(self):
+        user = self.login_as_root_and_get()
+
+        create_language = Language.objects.create
+        lang1 = create_language(name='Elf')
+        # create_language(name='Orc')
+        lang_name3 = 'Dwarf'
+
+        contact_count = FakeContact.objects.count()
+
+        lines = [
+            ('First name', 'Last name', 'Languages'),
+            # ('Rei',        'Ayanami',   f'{lang1.name} / dwarf'),
+            ('Rei',        'Ayanami',   f' {lang1.name} '),
+            ('Asuka',      'Langley',   lang_name3),
+            ('Shinji',     'Ikari',     '  '),
+        ]
+
+        doc = self._build_csv_doc(lines, user=user)
+        url = self._build_import_url(FakeContact)
+        response1 = self.client.post(
+            url,
+            data={
+                'step':       0,
+                'document':   doc.id,
+                'has_header': True,
+            },
+        )
+        self.assertNoFormError(response1)
+
+        # ---
+        response2 = self.client.post(
+            url,
+            follow=True,
+            data={
+                **self.lv_import_data,
+                'document': doc.id,
+                'has_header': True,
+                'user': user.id,
+
+                'languages_colselect': 3,
+                'languages_subfield': 'name',
+                'languages_create': 'on',
+                # 'languages_defval': [],  test?
+            },
+        )
+        self.assertNoFormError(response2)
+
+        self._execute_job(response2)
+        self.assertEqual(
+            contact_count + len(lines) - 1,  # '-1' for header
+            FakeContact.objects.count(),
+        )
+
+        rei = self.get_object_or_fail(FakeContact, first_name=lines[1][0])
+        self.assertCountEqual([lang1], rei.languages.all())
+
+        lang3 = self.get_object_or_fail(Language, name=lang_name3)
+        asuka = self.get_object_or_fail(FakeContact, first_name=lines[2][0])
+        self.assertCountEqual([lang3], asuka.languages.all())
+
+        shinji = self.get_object_or_fail(FakeContact, first_name=lines[3][0])
+        self.assertFalse(shinji.languages.all())
+
     def test_other_csv_separator(self):
         user = self.login_as_root_and_get()
         contact_ids = [*FakeContact.objects.values_list('id', flat=True)]
@@ -1580,7 +1644,7 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
         self.assertEqual(kanu, jr_error.entity.get_real_entity())
 
     def test_custom_fields__enum__choice_creation(self):
-        "CustomField.ENUM (creation of choice if not found)."
+        """CustomField.ENUM (creation of choice if not found)."""
         user = self.login_as_root_and_get()
         contact_ids = [*FakeContact.objects.values_list('id', flat=True)]
 
@@ -1594,7 +1658,8 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
 
         lines = [
             ('First name', 'Last name', 'Attack',        'Weapons'),
-            ('Hakufu',     'Sonsaku',   'punch',         'sword'),
+            # ('Hakufu',     'Sonsaku',   'punch',         'sword'),
+            ('Hakufu',     'Sonsaku',   f' {punch.value.lower()} ', 'sword'),
             ('Unchô',      'Kan-u',     'strangulation', 'spear'),
             ('Gentoku',    'Ryûbi',     '',              ''),
         ]
@@ -1731,10 +1796,11 @@ class MassImportViewsTestCase(MassImportBaseTestCaseMixin,
 
         lines = [
             ('First name', 'Last name', 'Size', 'Attack', 'Weapons'),
-            ('Unchô',      'Kan-u',   '',     '',       ''),
+            ('Unchô',      'Kan-u',     '',     '',       ''),
         ]
 
-        doc = self._build_csv_doc(lines, user=user)
+        # doc = self._build_csv_doc(lines, user=user)
+        doc = self._build_xlsx_doc(lines, user=user)  # NB: xlsx spawns <None>
         url = self._build_import_url(FakeContact)
 
         def post(defint):
