@@ -101,7 +101,8 @@ creme.list.Pager = creme.component.Component.sub({
                    self._cleanPageInput(input);
                    self._resizeChooseInput(input);
 
-                   input.select().trigger('focus');
+                   input.trigger('select');
+                   input.trigger('focus');
                });
 
         input.on('propertychange input change paste', debounce(function() {
