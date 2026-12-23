@@ -765,7 +765,7 @@ creme.dialogs = $.extend(creme.dialogs, {
         var selector = new creme.model.ChoiceGroupRenderer($("<select style='width:100%;'>"), data).redraw().target();
         var content = $('<div>');
 
-        selector.toggleAttr('required', options.required);
+        selector.toggleProp('required', options.required);
 
         if (Object.isEmpty(selected.value) === false) {
             selector.val(selected.value);
